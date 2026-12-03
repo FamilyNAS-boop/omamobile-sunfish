@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+port=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(dirname "$port")
+export LC_ALL=C TZ=UTC
+export PATH="$PATH:/usr/sbin:/sbin"
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1795630181}
+export CACHE_DIR=${CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/omamobile-sunfish}
+export ALARM_CACHE=${ALARM_CACHE:-$CACHE_DIR/alarm}
+
+usage() {
+    cat <<'HELP'
+Usage: sunfish/build [all|check|rootfs|kernel|bootloader|diagnostic]
+all (default) builds an experimental image set under out/sunfish/releases/.
+check checks build host prerequisites. The other stages build individually.
+SUNFISH_OUT sets the output directory. CACHE_DIR sets the source/package cache.
+HELP
+}
+[[ $# -le 1 ]] || { usage >&2; exit 2; }
+stage=${1:-all}
+case "$stage" in
+    --help|-h) usage; exit 0 ;;
+    all|check|rootfs|kernel|bootloader|diagnostic) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+case $(uname -sm) in
+    "Linux x86_64") export CROSS_COMPILE=${CROSS_COMPILE-aarch64-linux-gnu-} ;;
+    "Linux aarch64"|"Linux arm64") export CROSS_COMPILE=${CROSS_COMPILE-} ;;
+    *) echo 'Build in an AArch64 or x86_64 Linux environment.' >&2; exit 1 ;;
+esac
+if [[ $stage == all || $stage == check || $stage == rootfs ]]; then
+    commands=(bash python3 git make gcc "${CROSS_COMPILE}gcc" "${CROSS_COMPILE}ld"
+        bison flex bc gzip xz zstd rsync perl pkg-config depmod curl tar patch hexdump
+        dtc fdtget xxd swig openssl bsdtar gpg flock docker debugfs blkid
+        sfdisk mkfs.fat mmd mcopy mkbootimg)
+    missing=0
+    for name in "${commands[@]}"; do
+        if ! command -v "$name" >/dev/null; then
+            printf 'Missing host command: %s\n' "$name" >&2
+            missing=1
+        fi
+    done
+    (( missing == 0 )) || exit 1
+    docker info >/dev/null
+    # Use the exact binfmt check that the rootfs builder performs.
+    source "$repo/tools/lib/alarm.sh"
+    alarm_require_binfmt
+    sfdisk_help=$(sfdisk --help)
+    [[ $sfdisk_help == *--sector-size* ]] || { echo 'sfdisk needs --sector-size support' >&2; exit 1; }
+    if [[ $stage == check ]]; then echo 'Sunfish host prerequisite checks passed.'; exit 0; fi
+fi
+
+mkdir -p -- "${SUNFISH_OUT:-$repo/out/sunfish}" "$CACHE_DIR"
+out=$(realpath -- "${SUNFISH_OUT:-$repo/out/sunfish}")
+CACHE_DIR=$(realpath -- "$CACHE_DIR")
+# The working trees and output paths are reused on restart.
+exec {build_lock}>"$out/.build.lock"
+flock -n "$build_lock" || { echo "Another sunfish build is using $out" >&2; exit 1; }
+
+if [[ $stage == kernel || ( $stage == all && ! -s $out/kernel/vmlinuz.efi ) ]]; then
+    "$port/kernel/build.sh" "$out/kernel"
+fi
+if [[ $stage == bootloader || ( $stage == all && ! -s $out/sunfish-uboot.img ) ]]; then
+    temp_boot=$(mktemp -d "$out/.bootloader.XXXXXXXX")
+    trap 'rm -rf -- "$temp_boot"' EXIT
+    "$port/boot/build-uboot" "$CACHE_DIR/uboot" "$temp_boot/sunfish-uboot.img"
+    mv -T -- "$temp_boot/sunfish-uboot.img" "$out/sunfish-uboot.img"
+    rmdir "$temp_boot"
+    trap - EXIT
+fi
+if [[ $stage == diagnostic || ( $stage == all && ! -s $out/sunfish-diagnostic.cpio.gz ) ]]; then
+    "$port/diagnostic/build" "$out/sunfish-diagnostic.cpio.gz"
+fi
+if [[ $stage == rootfs ]]; then
+    mkdir -p "$out/rootfs"
+    "$port/userspace/build" "$out/kernel" "$out/rootfs"
+    exit 0
+fi
+[[ $stage == all ]] || exit 0
+[[ -x $port/userspace/build ]] || { echo "Root filesystem builder is not implemented; full image assembly is unavailable" >&2; exit 1; }
+
+# An interrupted build cannot expose a half-written checksum set as a release.
+mkdir -p "$out/releases"
+work=$(mktemp -d "$out/.assembling.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/rootfs" "$work/esp" "$work/release"
+"$port/userspace/build" "$out/kernel" "$work/rootfs"
+shopt -s nullglob
+root_images=("$work/rootfs"/omamobile-rootfs-sunfish-*-aarch64.img.zst)
+[[ ${#root_images[@]} == 1 ]] || { echo 'Expected exactly one sunfish root image' >&2; exit 1; }
+root_name=$(basename -- "${root_images[0]}")
+(cd "$work/rootfs" && sha256sum --check "$root_name.sha256")
+raw=$work/root.ext4
+zstd -dq --sparse "${root_images[0]}" -o "$raw"
+[[ $(blkid -p -s TYPE -o value "$raw") == ext4 ]] || { echo 'Expected an ext4 root image' >&2; exit 1; }
+uuid=$(blkid -p -s UUID -o value "$raw")
+# debugfs returns success for some lookup errors. Check each extracted file.
+for path in /usr/lib/systemd/boot/efi/systemd-bootaa64.efi /boot/initramfs-sunfish.img; do
+    (cd "$work" && debugfs -R "dump $path ${path##*/}" root.ext4)
+    test -s "$work/${path##*/}"
+done
+"$port/boot/stage-esp" "$out/kernel/vmlinuz.efi" "$out/kernel/sm7150-google-sunfish.dtb" \
+    "$work/initramfs-sunfish.img" "$work/systemd-bootaa64.efi" "$work/esp" "$uuid"
+"$port/boot/make-disk" "$work/esp" "$raw" "$work/nested.img"
+dest=$work/release
+zstd -q -T1 -3 "$work/nested.img" -o "$dest/sunfish-nested.img.zst"
+cp -- "$out/sunfish-uboot.img" "$out/sunfish-diagnostic.cpio.gz" \
+    "${root_images[0]}" "$work/rootfs/$root_name.sha256" "$dest/"
+kernel_pkgs=("$out/kernel"/linux-sunfish-*.pkg.tar.zst)
+[[ ${#kernel_pkgs[@]} == 1 ]] || { echo 'Expected one kernel package' >&2; exit 1; }
+cp -- "${kernel_pkgs[0]}" "$dest/"
+cp -- "$work/rootfs/${root_name%.img.zst}.MANIFEST" "$dest/"
+for f in "$work/rootfs"/*INPUT*; do cp -- "$f" "$dest/"; done
+{
+    printf 'omamobile_checkout=%s\n' "$(git -C "$repo" rev-parse HEAD)"
+    printf 'kernel_release=%s\n' "$(cat "$out/kernel/kernel.release")"
+    printf 'source_date_epoch=%s\n' "$SOURCE_DATE_EPOCH"
+    "${CROSS_COMPILE}gcc" --version | sed -n '1p'
+} > "$dest/BUILD-INFO"
+(cd "$dest" && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
+digest=$(sha256sum "$dest/SHA256SUMS")
+release=$out/releases/${digest:0:32}
+if [[ -d $release ]]; then
+    cmp "$release/SHA256SUMS" "$dest/SHA256SUMS"
+    (cd "$release" && sha256sum -c SHA256SUMS)
+else
+    mv -- "$dest" "$release"
+fi
+printf 'Validated image set: %s\n' "$release"

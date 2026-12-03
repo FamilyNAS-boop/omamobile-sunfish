@@ -168,6 +168,11 @@ trap cleanup EXIT
 
 alarm_fetch
 image=$(alarm_build_image "$ROOT")
+firmware_mount=()
+if [[ $DEVICE == sunfish && -n ${SUNFISH_FIRMWARE_STAGE:-} ]]; then
+  [[ -d $SUNFISH_FIRMWARE_STAGE/usr/lib/firmware ]] || alarm_die "invalid sunfish firmware stage"
+  firmware_mount=(-v "$SUNFISH_FIRMWARE_STAGE:/sunfish-firmware:ro")
+fi
 volume=omamobile-rootfs-target-$$
 docker volume create "$volume" >/dev/null
 
@@ -178,6 +183,7 @@ commit=$(git rev-parse --short=12 HEAD)$(git diff --quiet HEAD -- rootfs package
 docker run --rm --privileged --platform linux/arm64 \
   -v "$ROOT:/src:ro" -v "$ROOT/$outrel/repo:/repo:ro" -v "$modules:/modules:ro" \
   -v "$volume:/target" -v "$work:/out" -v "$ALARM_CACHE/pkg:/var/cache/pacman/pkg" \
+  "${firmware_mount[@]}" \
   -e VERSION="$VERSION" -e DEVICE="$DEVICE" -e DEVICE_PACKAGE="$DEVICE_PACKAGE" \
   -e ROOTFS_PACKAGES="$ROOTFS_PACKAGES" -e KERNEL_PACKAGE="$KERNEL_PACKAGE" \
   -e KERNEL_RELEASE="$release" -e MODULES_SHA256="$(sha256sum < "$modules" | cut -d' ' -f1)" \

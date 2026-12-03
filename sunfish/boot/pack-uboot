@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Build the v0 ABL image with the Qualcomm U-Boot control DTB."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+for name in ("uboot", "dtb", "output"):
+    parser.add_argument(name, type=Path)
+args = parser.parse_args()
+if args.output.exists() or args.output.is_symlink():
+    parser.error("output already exists")
+compat = subprocess.check_output(["fdtget", str(args.dtb), "/", "compatible"], text=True).split()
+if compat[:2] != ["google,sunfish", "qcom,sm7150"]:
+    parser.error(f"unexpected U-Boot control DTB compatible list {compat}")
+with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+    work = Path(temp)
+    kpayload = subprocess.check_output(["gzip", "-n9c", args.uboot]) + args.dtb.read_bytes()
+    (work / "kernel").write_bytes(kpayload)
+    # ABL expects a non-empty ramdisk field; U-Boot ignores this empty newc archive.
+    trailer = b"070701" + (b"00000000" * 4 + b"00000001" + b"00000000" * 6
+                              + b"0000000b" + b"00000000") + b"TRAILER!!!\x00"
+    ramdisk = subprocess.check_output(["gzip", "-n9c"], input=trailer.ljust(512, b"\0"))
+    (work / "ramdisk").write_bytes(ramdisk)
+    image = work / "boot.img"
+    subprocess.run(["mkbootimg", "--kernel", work / "kernel", "--ramdisk", work / "ramdisk",
+                    "--base", "0", "--kernel_offset", "0x8000", "--ramdisk_offset", "0x1000000",
+                    "--second_offset", "0xf00000", "--tags_offset", "0x100", "--pagesize", "4096",
+                    "--header_version", "0", "--os_version", "13.0.0", "--os_patch_level",
+                    "2023-08", "-o", image], check=True)
+    with image.open("r+b") as file:
+        file.seek(28)
+        file.write(struct.pack("<I", 0xf00000))
+    data = image.read_bytes()
+    hdr = struct.unpack_from("<8s10I", data)
+    expected = (b"ANDROID!", len(kpayload), 0x8000, len(ramdisk), 0x1000000, 0, 0xf00000,
+                0x100, 4096, 0, (13 << 25) | (23 << 4) | 8)
+    if hdr != expected:
+        raise ValueError(f"unexpected v0 header: {hdr}")
+    sha = hashlib.sha1()
+    for blob in (kpayload, ramdisk, b""):
+        sha.update(blob)
+        sha.update(struct.pack("<I", len(blob)))
+    rd_start = 4096 + ((len(kpayload) + 4095) // 4096) * 4096
+    if data[576:596] != sha.digest() or data[4096:4096 + len(kpayload)] != kpayload or data[rd_start:rd_start+len(ramdisk)] != ramdisk:
+        raise ValueError("mkbootimg payload or ID mismatch")
+    # Atomic create, including when two build invocations choose the same output.
+    args.output.hardlink_to(image)

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Produce an offline, private rootfs overlay. No host mounts or device access.
+set -euo pipefail
+[[ $# == 3 ]] || { echo "usage: $0 FIRMWARE_TREE BOARD_2_BIN NEW_OUTPUT_DIR" >&2; exit 2; }
+manifest=$(realpath "$(dirname "$0")/device.sha256")
+tree=$(realpath -e "$1")
+board=$(realpath -e "$2")
+out=$(realpath -m "$3")
+[[ ! -e $out && ! -L $3 ]] || { echo "output already exists: $out" >&2; exit 1; }
+umask 022
+tmp=$(mktemp -d "$(dirname "$out")/.sunfish-fw.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+while read -r hash name; do
+    case $name in
+        lib/firmware/qca/*) dst=usr/lib/firmware/updates/${name#lib/firmware/} ;;
+        lib/firmware/qcom/sm7150/google/sunfish/*) dst=usr/$name ;;
+        usr/share/qcom/sm7150/Google/sunfish/*) dst=$name ;;
+        *) echo "unexpected firmware path: $name" >&2; exit 1 ;;
+    esac
+    src=$tree/$name
+    [[ -f $src && $(realpath -e "$src") == "$src" ]] || { echo "missing or linked firmware: $name" >&2; exit 1; }
+    install -Dm644 "$src" "$tmp/$dst"
+    printf '%s  %s\n' "$hash" "$tmp/$dst" | sha256sum --check --status || { echo "digest mismatch: $name" >&2; exit 1; }
+done < "$manifest"
+dst=$tmp/usr/lib/firmware/updates/ath10k/WCN3990/hw1.0/board-2.bin
+[[ -f $board ]] || { echo "expected a regular board-2.bin" >&2; exit 1; }
+install -Dm644 "$board" "$dst"
+printf '%s  %s\n' 051607c79e6f26c68076bcdada3a77b762aadcc368ce89eee38c2531893bbc63 "$dst" | sha256sum --check --status || {
+    echo "board-2.bin differs from the pinned WCN3990 sunfish board database" >&2
+    exit 1
+}
+chmod 755 "$tmp"
+mv -T "$tmp" "$out"

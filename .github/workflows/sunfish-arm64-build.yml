@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MIT
+name: Sunfish native ARM64 image build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    env:
+      CACHE_DIR: ${{ github.workspace }}/out/sunfish/cache
+      SUNFISH_OUT: ${{ github.workspace }}/out/sunfish
+      JOBS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm native ARM64 host
+        run: |
+          test "$(uname -m)" = aarch64
+          df -h .
+          docker --version
+      - name: Install build and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison bsdextrautils build-essential cpio curl device-tree-compiler dosfstools \
+            e2fsprogs fdisk flex gawk git gnupg kmod libarchive-tools libelf-dev \
+            libssl-dev mtools mkbootimg openssl pkg-config python3 python3-setuptools \
+            rsync swig util-linux xxd zstd
+      - uses: actions/cache@v4
+        with:
+          path: out/sunfish/cache
+          key: sunfish-arm64-cache-${{ hashFiles('sunfish/kernel/build.sh', 'sunfish/boot/build-uboot', 'packages/mesa/PKGBUILD') }}
+          restore-keys: |
+            sunfish-arm64-cache-
+      - name: Check prerequisites
+        run: sunfish/build check
+      - name: Build packages, rootfs and experimental image
+        run: |
+          mkdir -p out/ci-logs
+          set -o pipefail
+          sunfish/build all 2>&1 | tee out/ci-logs/build.log
+      - name: Validate off-device artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p out/ci-logs
+          release=$(find out/sunfish/releases -mindepth 1 -maxdepth 1 -type d | head -1)
+          test -n "$release"
+          (cd "$release" && sha256sum -c SHA256SUMS) 2>&1 | tee out/ci-logs/checksums.log
+          (cd out/sunfish/kernel && sha256sum -c SHA256SUMS) 2>&1 | tee -a out/ci-logs/checksums.log
+          test "$(cat out/sunfish/kernel/kernel.release)" = 7.1.0-sm7150+
+          fdtget out/sunfish/kernel/sm7150-google-sunfish.dtb / compatible | grep -q 'google,sunfish'
+          test -s "$release/sunfish-nested.img.zst"
+          test -s "$release/sunfish-uboot.img"
+          rootfs=("$release"/omamobile-rootfs-sunfish-*.img.zst)
+          test "${#rootfs[@]}" -eq 1
+          (cd "$release" && sha256sum -c "$(basename "${rootfs[0]}").sha256")
+          zstd -t "${rootfs[0]}"
+          test -s "$release/BUILD-INFO"
+          test -s "$release/omamobile-rootfs-sunfish-"*.MANIFEST
+          zstd -t "$release/sunfish-nested.img.zst" 2>&1 | tee out/ci-logs/image-check.log
+          sunfish/boot/validate-disk "$release/sunfish-nested.img.zst" 2>&1 | tee -a out/ci-logs/image-check.log
+          manifest=("$release"/omamobile-rootfs-sunfish-*.MANIFEST)
+          grep -qE "^mesa [^ ]+ omamobile$" "${manifest[0]}"
+          grep -qE "^vulkan-freedreno [^ ]+ omamobile$" "${manifest[0]}"
+          grep -qE "^hyprland [^ ]+ omamobile$" "${manifest[0]}"
+          grep -qE "^omamobile-shell [^ ]+ omamobile$" "${manifest[0]}"
+          cat "$release/SHA256SUMS" > out/ci-logs/release-SHA256SUMS
+      - name: Publish build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunfish-build-logs-${{ github.run_id }}
+          path: |
+            out/ci-logs/
+            out/sunfish/kernel/SHA256SUMS
+            out/sunfish/releases/*/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Publish experimental image artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunfish-experimental-${{ github.run_id }}
+          path: out/sunfish/releases/*/
+          if-no-files-found: error
+          retention-days: 7

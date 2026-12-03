@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+pkgname=omamobile-device-sunfish
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Google Pixel 4a sunfish OmaMobile device settings'
+arch=(aarch64)
+url='https://github.com/derekross/omamobile'
+license=(MIT GPL-2.0-only)
+depends=(systemd udev alsa-ucm-conf wireplumber)
+
+package() {
+    cp -a "$startdir/rootfs/." "$pkgdir/"
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/MIT"
+}

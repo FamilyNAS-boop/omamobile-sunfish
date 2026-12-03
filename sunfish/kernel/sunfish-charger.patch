@@ -1,0 +1,62 @@
+--- a/arch/arm64/boot/dts/qcom/sm7150-google-sunfish.dts
++++ b/arch/arm64/boot/dts/qcom/sm7150-google-sunfish.dts
+@@ -1032,29 +1032,13 @@
+ 	status = "okay";
+ };
+ 
++/* The pack-specific downstream charge limits have not been ported. */
+ &pm6150_charger {
+-	monitored-battery = <&battery>;
+-	/*
+-	 * Let the charger see the negotiated USB PD contract: it has to widen
+-	 * the accepted USBIN range before a 9 V source draws any current.
+-	 * This is the only thing making the charger wait for the Type-C port
+-	 * to probe -- drop it and the driver falls back to BC1.2 at 5 V.
+-	 */
+-	power-supplies = <&pm6150_typec>;
+-	/*
+-	 * batt-therm gates the raised charge current: without it qcom_smbx
+-	 * refuses to go above its conservative default.
+-	 */
+-	io-channels = <&pm6150_adc ADC5_USB_IN_I>,
+-		      <&pm6150_adc ADC5_USB_IN_V_16>,
+-		      <&pm6150_adc ADC5_BAT_THERM_100K_PU>;
+-	io-channel-names = "usbin_i", "usbin_v", "batt-therm";
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &pm6150_qgauge {
+ 	monitored-battery = <&battery>;
+-	power-supplies = <&pm6150_charger>;
+ 	status = "okay";
+ };
+ 
+@@ -1083,7 +1067,7 @@
+ 	connector {
+ 		compatible = "usb-c-connector";
+ 
+-		op-sink-microwatt = <10000000>;
++		op-sink-microwatt = <2500000>;
+ 		power-role = "dual";
+ 		try-power-role = "sink";
+ 		data-role = "dual";
+@@ -1092,15 +1076,9 @@
+ 		source-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_DUAL_ROLE |
+ 			       PDO_FIXED_USB_COMM | PDO_FIXED_DATA_SWAP)>;
+ 
+-		/*
+-		 * 9 V x 2 A is the 18 W stock charge rate, and it is not
+-		 * reachable at 5 V (vSafe5V caps at 3 A = 15 W). 9 V is also
+-		 * the ceiling: qcom_smbx only widens the SMB5 adapter
+-		 * allowance for a 9 V contract, never higher.
+-		 */
+-		sink-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_DUAL_ROLE |
+-			     PDO_FIXED_USB_COMM | PDO_FIXED_DATA_SWAP)
+-			     PDO_VAR(5000, 9000, 3000)>;
++		/* Advertise only default USB voltage during bring-up. */
++		sink-pdos = <PDO_FIXED(5000, 500, PDO_FIXED_DUAL_ROLE |
++			     PDO_FIXED_USB_COMM | PDO_FIXED_DATA_SWAP)>;
+ 
+ 		ports {
+ 			#address-cells = <1>;

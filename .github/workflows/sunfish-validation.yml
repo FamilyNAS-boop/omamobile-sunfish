@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+name: Sunfish source validation
+on:
+  push:
+    paths:
+      - 'sunfish/**'
+      - 'device/sunfish/**'
+      - 'packages/omamobile-device-sunfish/**'
+      - 'packages/hexagonrpc-sunfish/**'
+      - '.github/workflows/sunfish-validation.yml'
+  pull_request:
+    paths:
+      - 'sunfish/**'
+      - 'device/sunfish/**'
+      - 'packages/omamobile-device-sunfish/**'
+      - 'packages/hexagonrpc-sunfish/**'
+      - '.github/workflows/sunfish-validation.yml'
+  workflow_dispatch:
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validation tools
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user cpio python3
+      - name: Check scripts and descriptors
+        run: |
+          bash -n sunfish/build sunfish/kernel/build.sh sunfish/boot/build-uboot sunfish/diagnostic/build sunfish/firmware/stage
+          python3 -m py_compile sunfish/diagnostic/archive.py sunfish/boot/make-disk sunfish/boot/stage-esp sunfish/boot/pack-uboot
+          DEVICE=sunfish bin/omamobile images 2>&1 | grep -q 'unsupported BOOT_METHOD=uboot-nested-experimental'
+      - name: Build and inspect RAM diagnostic
+        run: |
+          sunfish/diagnostic/build /tmp/sunfish-diagnostic.cpio.gz
+          gzip -dc /tmp/sunfish-diagnostic.cpio.gz | cpio -it | grep -qx init
+          mkdir -p /tmp/sunfish-diag-check
+          cd /tmp/sunfish-diag-check
+          gzip -dc /tmp/sunfish-diagnostic.cpio.gz | cpio -id init
+          file init | grep -q 'ARM aarch64'
+          qemu-aarch64 ./init 2>&1 | grep -q 'requires PID 1'

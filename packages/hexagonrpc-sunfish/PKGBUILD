@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MIT
+pkgname=hexagonrpc-sunfish
+pkgver=0.4.0.sunfish1
+pkgrel=1
+pkgdesc="FastRPC listener with Google Pixel 4a ADSP sensor registry support"
+arch=(aarch64)
+url="https://github.com/linux-msm/hexagonrpc"
+license=(GPL-3.0-or-later)
+depends=(glibc)
+makedepends=(meson ninja)
+provides=("hexagonrpc=$pkgver")
+conflicts=(hexagonrpc)
+_revision=23a69640bf10dc498226c602c5b5db11d8cb3d8e
+source=("hexagonrpc-${_revision}.tar.gz::https://codeload.github.com/linux-msm/hexagonrpc/tar.gz/${_revision}"
+        0001-hexagonrpcd-ADSP-sensor-registry-support-for-Pixel-4.patch
+        0002-hexagonrpcd-fix-heap-overflow-in-apps_std_stat-in-pl.patch
+        0003-hexagonrpcd-serve-sns_registry-platform-values-raw-s.patch)
+sha256sums=(7dbcf703182d59d19e0e7613b7cea7c71ef8aff6297987ed59377b85453b1a9f
+            ddcde9035c6c70bb09643dc231e6555fb5cb6572083512c99ec1edfc442ea2a2
+            c014bf6a2762945809a860830742d217b4288b11d2a1986ab0821d7fc0e375ae
+            c331e3d98b2a9871f3caa535f74f1961973afbc560ede076a463712d0048eeda)
+prepare() {
+    cd "hexagonrpc-${_revision}"
+    for change in "${source[@]:1}"; do
+        patch -Np1 < "$srcdir/$change"
+    done
+}
+build() {
+    meson setup build "hexagonrpc-${_revision}" --prefix=/usr --libdir=lib --buildtype=plain
+    meson compile -C build
+}
+check() {
+    meson test -C build --print-errorlogs
+}
+package() {
+    meson install -C build --destdir "$pkgdir"
+    install -Dm644 "hexagonrpc-${_revision}/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

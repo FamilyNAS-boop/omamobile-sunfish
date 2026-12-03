@@ -1,0 +1,2 @@
+# A pending GPIO41 RX interrupt aborts suspend when armed as a wake source.
+ACTION=="add", SUBSYSTEM=="platform", KERNEL=="88c000.serial", ATTR{power/wakeup}="disabled"

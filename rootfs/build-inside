@@ -42,7 +42,16 @@ source /src/rootfs/resolve.sh
 source /src/rootfs/first-boot.sh
 
 mapfile -t base < <(list /src/rootfs/packages.base)
+[[ $DEVICE != sunfish ]] || base+=(mkinitcpio)
 mapfile -t ours < <(list /src/rootfs/packages.omamobile)
+if [[ $DEVICE == sunfish ]]; then
+  # Panfrost is a Mali driver; the sunfish Mesa package supplies Freedreno.
+  sunfish_ours=()
+  for package in "${ours[@]}"; do
+    [[ $package == vulkan-panfrost ]] || sunfish_ours+=("$package")
+  done
+  ours=("${sunfish_ours[@]}")
+fi
 ours+=("$DEVICE_PACKAGE")
 read -ra board <<<"${ROOTFS_PACKAGES:-}"
 ours+=("${board[@]}")
@@ -180,6 +189,10 @@ else
   # bin/omamobile push compares this with its tarball, so it won't push them again
   echo "$MODULES_SHA256" > "$T/usr/lib/modules/$KERNEL_RELEASE/.omamobile-tarball"
   modules_line="$KERNEL_RELEASE (tarball sha256 $MODULES_SHA256)"
+fi
+
+if [[ $DEVICE == sunfish ]]; then
+  bash /src/sunfish/userspace/install-boot "$T" "$KERNEL_RELEASE"
 fi
 
 say "Omarchy patches (omamobile-omarchy)"

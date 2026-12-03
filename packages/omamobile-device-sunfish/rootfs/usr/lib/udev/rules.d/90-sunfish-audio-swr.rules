@@ -1,0 +1,5 @@
+# Keep WCD9375 SoundWire transport clocked when ALSA prepares streams.
+ACTION!="add", GOTO="sunfish_audio_end"
+SUBSYSTEM!="platform", GOTO="sunfish_audio_end"
+KERNEL=="62ee0000.codec|62f20000.codec|62ec0000.codec|62ef0000.soundwire|62ed0000.soundwire", ATTR{power/control}="on"
+LABEL="sunfish_audio_end"

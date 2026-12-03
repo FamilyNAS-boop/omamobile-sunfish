@@ -1,0 +1,21 @@
+#!/usr/bin/ash
+run_hook() {
+    # Keep the reference kernel's bootloader-armed watchdog serviced by its driver.
+    modprobe qcom_wdt || return 1
+    case "$root" in UUID=*) expected_uuid=${root#UUID=} ;; *) return 1 ;; esac
+    [ -n "$expected_uuid" ] || return 1
+    # Matches qcom-phone.env in the pinned U-Boot and make-disk's start LBA.
+    host=/dev/disk/by-partlabel/userdata
+    offset=537919488
+    i=0
+    while [ ! -b "$host" ] && [ "$i" -lt 30 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    [ -b "$host" ] || return 1
+    [ "$(blkid -p -O "$offset" -s TYPE -o value "$host")" = ext4 ] || return 1
+    [ "$(blkid -p -O "$offset" -s UUID -o value "$host")" = "$expected_uuid" ] || return 1
+    # This kernel stalls with losetup -P on the nested 4096-byte-sector GPT.
+    loop_root=$(losetup --find --show --offset "$offset" "$host") || return 1
+    root=$loop_root
+}

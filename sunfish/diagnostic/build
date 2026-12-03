@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+[[ $# == 1 ]] || { echo "usage: $0 OUTPUT.cpio.gz" >&2; exit 2; }
+src=$(cd "$(dirname "$0")" && pwd)
+out=$1
+mkdir -p -- "$(dirname "$out")"
+tmp=$(mktemp -d -- "$(dirname "$out")/.diagnostic.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+if [[ $(uname -m) == aarch64 || $(uname -m) == arm64 ]]; then
+    prefix=${CROSS_COMPILE:-}
+else
+    prefix=${CROSS_COMPILE:-aarch64-linux-gnu-}
+fi
+"${CC:-${prefix}gcc}" -Os -Werror -Wall -Wextra -static -s -Wl,--build-id=none \
+    "$src/init.c" -o "$tmp/init"
+python3 "$src/archive.py" "$tmp/init" "$tmp/archive"
+mv -T -- "$tmp/archive" "$out"

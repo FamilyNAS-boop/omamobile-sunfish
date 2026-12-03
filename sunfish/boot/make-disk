@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Assemble a 4096-byte-sector nested GPT in a new regular file, without mounts."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import uuid
+
+parser = argparse.ArgumentParser(description=__doc__)
+for name in ("esp", "ext4", "output"):
+    parser.add_argument(name, type=Path)
+args = parser.parse_args()
+if args.output.exists() or args.output.is_symlink():
+    parser.error("output must be a new file")
+if not args.ext4.is_file():
+    parser.error("input root must be a regular file")
+size = args.ext4.stat().st_size
+sector = 4096
+esp_start, root_start = 256, 131328
+if not size or size % sector:
+    parser.error("ext4 length must be a positive multiple of 4096")
+if subprocess.check_output(["blkid", "-p", "-s", "TYPE", "-o", "value", args.ext4], text=True).strip() != "ext4":
+    parser.error("root payload must be ext4")
+root_uuid = uuid.UUID(subprocess.check_output(
+    ["blkid", "-p", "-s", "UUID", "-o", "value", args.ext4], text=True).strip())
+entry = (args.esp / "loader/entries/sunfish.conf").read_text()
+if f"root=UUID={root_uuid}" not in entry.split() and "rdinit=/init" not in entry.split():
+    parser.error("ESP loader entry does not identify this root filesystem")
+for path in ("EFI/BOOT/BOOTAA64.EFI", "sm7150-google-sunfish.dtb", "vmlinuz.efi", "initrd.img"):
+    if not (args.esp / path).is_file():
+        parser.error(f"ESP lacks {path}")
+
+def place(src, dst, offset):
+    with src.open("rb") as source:
+        dst.seek(offset)
+        while block := source.read(1024 * 1024):
+            if block.count(0) == len(block):
+                dst.seek(len(block), os.SEEK_CUR)
+            else:
+                dst.write(block)
+
+os.environ.setdefault("SOURCE_DATE_EPOCH", "1764705078")
+os.environ["TZ"] = "UTC"
+with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+    work = Path(temp)
+    fat, disk = work / "esp.fat", work / "disk.raw"
+    with fat.open("xb") as f:
+        f.truncate((root_start - esp_start) * sector)
+    subprocess.run(["mkfs.fat", "--invariant", "-F32", "-S4096", "-s1", "-n", "OMAMOBILE", fat], check=True)
+    for path in sorted(args.esp.rglob("*")):
+        if path.is_symlink():
+            parser.error(f"unexpected ESP symlink {path}")
+        relative = "::/" + path.relative_to(args.esp).as_posix()
+        cmd = ["mmd", "-i", fat, relative] if path.is_dir() else ["mcopy", "-i", fat, path, relative]
+        subprocess.run(cmd, check=True)
+    # Reserve one MiB at the end for backup GPT and alignment.
+    with disk.open("xb") as f:
+        f.truncate((root_start + 256) * sector + size)
+    disk_guid = uuid.uuid5(root_uuid, "sunfish-gpt")
+    esp_guid = uuid.uuid5(root_uuid, "sunfish-esp")
+    root_guid = uuid.uuid5(root_uuid, "sunfish-root")
+    spec = (f"label: gpt\nlabel-id: {disk_guid}\nunit: sectors\nsector-size: {sector}\n"
+            f"start={esp_start}, size={root_start-esp_start}, type=U, uuid={esp_guid}, name=omamobile_esp\n"
+            f"start={root_start}, size={size//sector}, type=L, uuid={root_guid}, name=omamobile_root\n")
+    # sfdisk creates the protective MBR, both GPT arrays and their CRCs.
+    sfdisk = ["sfdisk", "--sector-size", str(sector)]
+    subprocess.run(sfdisk + ["--no-reread", "--no-tell-kernel", disk], input=spec, text=True, check=True)
+    layout = json.loads(subprocess.check_output(sfdisk + ["--json", disk]))["partitiontable"]
+    if layout["sectorsize"] != sector or [(p["start"], p["size"]) for p in layout["partitions"]] != [
+            (esp_start, root_start - esp_start), (root_start, size // sector)]:
+        raise ValueError("unexpected GPT geometry")
+    with disk.open("r+b") as f:
+        place(fat, f, esp_start * sector)
+        place(args.ext4, f, root_start * sector)
+    subprocess.run(sfdisk + ["--verify", disk], check=True)
+    args.output.hardlink_to(disk)

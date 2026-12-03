@@ -1,0 +1,4 @@
+# SSC on the ADSP supplies additional backends to libssc-enabled iio-sensor-proxy.
+ACTION=="add", SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="drv2624:haptics", ENV{ID_INPUT}=="1", ENV{FEEDBACKD_TYPE}="vibra", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", TAG+="systemd", ENV{SYSTEMD_WANTS}+="sunfish-adsp@root.service sunfish-adsp@sensors.service"

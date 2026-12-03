@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Runs inside the Arch Linux ARM build container before mkfs.ext4.
+set -euo pipefail
+[[ $# == 2 ]] || exit 2
+root=$1
+release=$2
+port=/src/sunfish
+if [[ -d /sunfish-firmware/usr/lib/firmware ]]; then
+    cp -a /sunfish-firmware/usr/. "$root/usr/"
+fi
+install -Dm644 "$port/boot/mkinitcpio/sunfish.conf" "$root/etc/mkinitcpio-sunfish.conf"
+install -Dm644 "$port/boot/mkinitcpio/install/sunfish-root" "$root/usr/lib/initcpio/install/sunfish-root"
+install -Dm644 "$port/boot/mkinitcpio/hooks/sunfish-root" "$root/usr/lib/initcpio/hooks/sunfish-root"
+install -Dm644 "$root/usr/lib/modules/$release/vmlinuz.efi" "$root/boot/vmlinuz-sunfish.efi"
+arch-chroot "$root" mkinitcpio -c /etc/mkinitcpio-sunfish.conf -k "$release" -g /boot/initramfs-sunfish.img
+[[ -s $root/usr/lib/systemd/boot/efi/systemd-bootaa64.efi ]] || {
+    echo 'systemd-boot ARM64 EFI binary missing from rootfs' >&2; exit 1;
+}

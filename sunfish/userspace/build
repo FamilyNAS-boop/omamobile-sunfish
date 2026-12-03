@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Reuse OmaMobile's signed contributor repository and Arch Linux ARM rootfs builder.
+set -euo pipefail
+[[ $# == 2 ]] || { echo 'usage: build KERNEL_OUTPUT NEW_OUTPUT_DIRECTORY' >&2; exit 2; }
+port=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+repo=$(dirname "$port")
+export ALARM_CACHE=${ALARM_CACHE:-$repo/out/sunfish/cache/alarm}
+export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$repo/out/sunfish/cache}
+mkdir -p "$ALARM_CACHE" "$XDG_CACHE_HOME"
+kernel=$(realpath -e "$1")
+out=$(realpath -m "$2")
+[[ -d $out && -z $(ls -A "$out") ]] || { echo 'output directory must exist and be empty' >&2; exit 1; }
+release=$(cat "$kernel/kernel.release")
+modules=$kernel/root/usr/lib/modules/$release
+[[ -d $modules && -f $kernel/vmlinuz.efi && -f $kernel/sm7150-google-sunfish.dtb ]] || {
+    echo 'matching sunfish kernel, modules and DTB are required' >&2; exit 1;
+}
+(cd "$kernel" && sha256sum --check --status SHA256SUMS)
+mkdir -p "$repo/out/sunfish" "$repo/keys"
+if [[ ! -f $repo/keys/sunfish/public.asc ]]; then
+    (cd "$repo" && tools/local-key-init sunfish)
+fi
+if [[ ! -s $repo/out/sunfish/repo/aarch64/omamobile.db ]]; then
+    (cd "$repo" && tools/build-packages --local sunfish)
+fi
+for slow_package in mesa hyprland libcamera; do
+    if ! compgen -G "$repo/out/sunfish/repo/aarch64/$slow_package-*.pkg.tar.*" >/dev/null; then
+        (cd "$repo" && tools/build-packages --local sunfish "packages/$slow_package")
+    fi
+done
+if ! compgen -G "$repo/out/sunfish/repo/aarch64/vulkan-freedreno-*.pkg.tar.*" >/dev/null; then
+    (cd "$repo" && tools/build-packages --local sunfish packages/mesa)
+fi
+stage=$(mktemp -d "$repo/out/sunfish/.root-build.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+if [[ -n ${SUNFISH_FIRMWARE_TREE:-} || -n ${SUNFISH_WIFI_BOARD:-} ]]; then
+    [[ -n ${SUNFISH_FIRMWARE_TREE:-} && -n ${SUNFISH_WIFI_BOARD:-} ]] || {
+        echo "set both SUNFISH_FIRMWARE_TREE and SUNFISH_WIFI_BOARD" >&2; exit 1;
+    }
+    "$port/firmware/stage" "$SUNFISH_FIRMWARE_TREE" "$SUNFISH_WIFI_BOARD" "$stage/firmware"
+    export SUNFISH_FIRMWARE_STAGE="$stage/firmware"
+fi
+mkdir -p "$stage/kernel/include/config"
+printf '%s\n' "$release" > "$stage/kernel/include/config/kernel.release"
+# The upstream builder expands this archive into /usr/lib/modules/$release.
+(cd "$kernel/root/usr/lib/modules" && tar --sort=name --mtime="@${SOURCE_DATE_EPOCH:-1795630181}" \
+    --owner=0 --group=0 --numeric-owner -cf - "$release" | zstd -q -T1 -6 > "$stage/kernel/modules-$release.tar.zst")
+(cd "$repo" && DEVICE=sunfish KERNEL_OUT="$stage/kernel" tools/build-rootfs \
+    --local sunfish --channel local --version "${SUNFISH_VERSION:-2026.12.03}")
+shopt -s nullglob
+images=("$repo/out/sunfish/omamobile-rootfs-sunfish-${SUNFISH_VERSION:-2026.12.03}-aarch64.img.zst")
+[[ ${#images[@]} == 1 ]] || { echo 'expected one sunfish root image' >&2; exit 1; }
+image=${images[0]}
+base=${image%.img.zst}
+(cd "$(dirname "$image")" && sha256sum -c "$(basename "$image").sha256")
+cp -- "$image" "$image.sha256" "$base.MANIFEST" "$out/"

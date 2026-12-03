@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+if (( $# != 2 )); then echo "usage: $0 CACHE_DIR NEW_BOOT_IMAGE" >&2; exit 2; fi
+cache=$(realpath -m "$1")
+out=$(realpath -m "$2")
+here=$(dirname "$(realpath "$0")")
+rev=f8c04469e8284aa2f1691a30aa3b7dc59fa0b8cd
+mkdir -p "$cache" "$(dirname "$out")"
+exec 9>"$cache/uboot-sunfish.lock"
+flock 9
+src="$cache/uboot-sunfish-$rev"
+obj="$cache/uboot-sunfish-obj-$rev"
+if [[ ! -d "$src/.git" ]]; then
+    git init -q "$src"
+    git -C "$src" remote add origin https://github.com/sm7150-mainline/u-boot.git
+fi
+if ! git -C "$src" cat-file -e "$rev^{commit}" 2>/dev/null; then
+    git -C "$src" fetch --depth=1 origin "$rev"
+fi
+git -C "$src" checkout --quiet --detach "$rev"
+[[ -z $(git -C "$src" status --porcelain) ]] || { echo "modified U-Boot source" >&2; exit 1; }
+if [[ -z ${CROSS_COMPILE+x} && $(uname -m) != aarch64 ]]; then export CROSS_COMPILE=aarch64-linux-gnu-; fi
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1764705078} KBUILD_BUILD_USER=omamobile KBUILD_BUILD_HOST=sunfish
+make -C "$src" O="$obj" qcom_defconfig qcom-phone.config tauchgang.config
+make -C "$src" O="$obj" -j"${JOBS:-$(nproc)}" CONFIG_DEFAULT_DEVICE_TREE=qcom/sm7150-google-sunfish
+"$here/pack-uboot" "$obj/u-boot-nodtb.bin" "$obj/dts/upstream/src/arm64/qcom/sm7150-google-sunfish.dtb" "$out"

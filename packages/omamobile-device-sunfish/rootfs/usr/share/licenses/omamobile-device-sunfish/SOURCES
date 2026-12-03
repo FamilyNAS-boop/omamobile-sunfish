@@ -1,0 +1,10 @@
+The ALSA mixer state, UCM2 profiles and WirePlumber rules are from miromraz,
+mobian-pixel4a-port, revision 789679f25f859bd741d690fe221d1cc68a23444e,
+work/kernel/. The udev and systemd power/sensor settings adapt work/patch.sh.
+These files are licensed GPL-2.0-only. See GPL-2.0 in this directory.
+https://github.com/miromraz/mobian-pixel4a-port
+
+The feedbackd theme is from miromraz/pmaports-sunfish, revision
+51ce2db655fceeaa60b4c864265b5d18d7170928, device/community/
+device-google-sunfish/google,sunfish.json. Its device APKBUILD declares MIT.
+https://github.com/miromraz/pmaports-sunfish

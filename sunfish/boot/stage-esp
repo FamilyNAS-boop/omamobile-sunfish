@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Stage the sunfish Boot Loader Specification entry and its matching payload."""
+import argparse
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import uuid
+
+parser = argparse.ArgumentParser(description=__doc__)
+for name in ("kernel", "dtb", "initrd", "loader", "esp"):
+    parser.add_argument(name, type=Path)
+parser.add_argument("root_uuid", type=uuid.UUID, nargs="?")
+args = parser.parse_args()
+
+def arm64_efi(path):
+    with path.open("rb") as file:
+        hdr = file.read(64)
+        if len(hdr) != 64 or hdr[:2] != b"MZ":
+            return False
+        file.seek(struct.unpack_from("<I", hdr, 60)[0])
+        return file.read(6) == b"PE\0\0\x64\xaa"
+
+for path in (args.kernel, args.loader):
+    if not arm64_efi(path):
+        parser.error(f"{path} is not an ARM64 EFI binary")
+compat = subprocess.check_output(["fdtget", str(args.dtb), "/", "compatible"], text=True).split()
+if compat[:2] != ["google,sunfish", "qcom,sm7150"]:
+    parser.error(f"unexpected device tree compatible list {compat}")
+if not args.initrd.is_file() or not args.initrd.stat().st_size:
+    parser.error("missing or empty initrd")
+if not args.esp.is_dir() or any(args.esp.iterdir()):
+    parser.error("ESP staging directory must exist and be empty")
+for path, dest in ((args.loader, "EFI/BOOT/BOOTAA64.EFI"), (args.kernel, "vmlinuz.efi"),
+                   (args.initrd, "initrd.img"), (args.dtb, "sm7150-google-sunfish.dtb")):
+    dest = args.esp / dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, dest)
+entries = args.esp / "loader/entries"
+entries.mkdir(parents=True)
+(args.esp / "loader/loader.conf").write_text("default sunfish.conf\ntimeout 3\neditor no\n")
+root_options = f"root=UUID={args.root_uuid} rw rootwait" if args.root_uuid else "rdinit=/init"
+(entries / "sunfish.conf").write_text(
+    "title OmaMobile (Pixel 4a)\nlinux /vmlinuz.efi\ninitrd /initrd.img\n"
+    "devicetree /sm7150-google-sunfish.dtb\n"
+    f"options {root_options} module_blacklist=ipa watchdog.open_timeout=0 console=tty0\n"
+)

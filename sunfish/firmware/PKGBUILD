@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+pkgname=omamobile-firmware-sunfish-local
+pkgver=1
+pkgrel=1
+pkgdesc="Locally staged proprietary Google Pixel 4a firmware for personal builds"
+arch=('aarch64')
+url="https://github.com/derekross/omamobile"
+license=('LicenseRef-Proprietary')
+options=('!strip' '!debug')
+source=('stage' 'device.sha256')
+sha256sums=('15c478fae6eab4193e0d0641c5cf8a167543ea52bd85ffb4b3a9cc985451d2f9' '6d516cb58418a84086738a31b602844ce75744120a1e1d3310d755f0dfb37389')
+
+package() {
+    "$srcdir/stage" "${SUNFISH_FIRMWARE_TREE:?set SUNFISH_FIRMWARE_TREE}" \
+        "${SUNFISH_WIFI_BOARD:?set SUNFISH_WIFI_BOARD}" "$pkgdir/private"
+    mv "$pkgdir/private/usr" "$pkgdir/usr"
+    rmdir "$pkgdir/private"
+}

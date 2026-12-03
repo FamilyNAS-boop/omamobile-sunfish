@@ -1,0 +1,19 @@
+[Unit]
+Description=Pixel 4a FastRPC listener for the ADSP %i
+After=systemd-tmpfiles-setup.service
+ConditionPathExists=/dev/fastrpc-adsp
+ConditionPathExists=/usr/share/qcom/sm7150/Google/sunfish/sensors/sns_reg.conf
+ConditionDirectoryNotEmpty=/usr/share/qcom/sm7150/Google/sunfish/dsp/adsp
+ConditionDirectoryNotEmpty=/var/lib/omamobile/sunfish-sensors/registry
+
+[Service]
+Environment=PD_ARGS=
+ExecStart=/usr/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp $PD_ARGS -R /usr/share/qcom/sm7150/Google/sunfish
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+BindPaths=/var/lib/omamobile/sunfish-sensors/registry:/usr/share/qcom/sm7150/Google/sunfish/sensors/registry
+ReadWritePaths=/var/lib/omamobile/sunfish-sensors/registry /usr/share/qcom/sm7150/Google/sunfish/sensors/registry
+Restart=on-failure
+RestartSec=5
