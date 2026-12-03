@@ -21,8 +21,10 @@
 
 The Linux charger remains disabled by `sunfish/kernel/sunfish-charger.patch`. Battery pack limits and bootloader or PMIC charging behavior remain unresolved. The generic installer remains disabled for sunfish. No physical boot, charging or other hardware functionality has been verified.
 
-## Commit and workflow access
+## Publication and workflow access
 
-The source changes were committed locally as `d3bc12c07ba2c0a913c7cb9d491f409fe96f10d0` on `port/sunfish`. A push dry run to `origin` failed with `could not read Username for https://github.com`; GitHub CLI also reported an invalid token. The workflow therefore has not been published or dispatched, and there is no GitHub Actions compilation result to inspect. Once repository credentials with write and Actions permissions are available, push `port/sunfish`, dispatch `sunfish-arm64-build.yml` on that branch, then inspect the uploaded build logs and checksums before using any artifact.
+The `port/sunfish` branch was published to `FamilyNAS-boop/omamobile-sunfish`. GitHub reports it as the default branch and serves `.github/workflows/sunfish-arm64-build.yml` from that branch. GitHub currently lists **zero registered workflows** in the repository. `gh workflow run sunfish-arm64-build.yml --ref port/sunfish` returned HTTP 404, and the connected integration received HTTP 403 when reading repository Actions settings. The native ARM64 workflow has **not** started, and no CI compilation or image result exists.
 
-Existing local kernel and boot artifacts and their SHA-256 files remain in `out/sunfish/`. Local build and validation logs, including the rootfs prerequisite failure, are retained in `out/sunfish/logs/` with a separate `SHA256SUMS`. This directory is ignored by Git and contains no firmware blobs.
+To unblock dispatch, check **Repository → Settings → Actions → General** on GitHub and enable Actions and the allowed actions for this repository. In the GitHub connection settings, grant this repository **Actions read/write** access if that permission is offered, then reconnect the account. After GitHub lists the workflow under **Actions**, dispatch it on `port/sunfish` and inspect its run, build logs, and artifact checksums. No physical installation is enabled.
+
+Existing local kernel and boot artifacts and their SHA-256 files remain in `out/sunfish/`. Local build and validation logs remain in ignored `out/sunfish/logs/` with a separate `SHA256SUMS`. No proprietary firmware was published.
