@@ -20,3 +20,9 @@
 4. For a private local build needing hardware firmware, supply `SUNFISH_FIRMWARE_TREE` and `SUNFISH_WIFI_BOARD` from an authorized source. The staging script checks pinned digests. The public CI artifacts contain no proprietary firmware and therefore cannot establish hardware operation.
 
 The Linux charger remains disabled by `sunfish/kernel/sunfish-charger.patch`. Battery pack limits and bootloader or PMIC charging behavior remain unresolved. The generic installer remains disabled for sunfish. No physical boot, charging or other hardware functionality has been verified.
+
+## Commit and workflow access
+
+The source changes were committed locally as `d3bc12c07ba2c0a913c7cb9d491f409fe96f10d0` on `port/sunfish`. A push dry run to `origin` failed with `could not read Username for https://github.com`; GitHub CLI also reported an invalid token. The workflow therefore has not been published or dispatched, and there is no GitHub Actions compilation result to inspect. Once repository credentials with write and Actions permissions are available, push `port/sunfish`, dispatch `sunfish-arm64-build.yml` on that branch, then inspect the uploaded build logs and checksums before using any artifact.
+
+Existing local kernel and boot artifacts and their SHA-256 files remain in `out/sunfish/`. Local build and validation logs, including the rootfs prerequisite failure, are retained in `out/sunfish/logs/` with a separate `SHA256SUMS`. This directory is ignored by Git and contains no firmware blobs.
