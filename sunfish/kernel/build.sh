@@ -73,7 +73,7 @@ mkdir -p "$root/usr/lib"
 ln -s usr/lib "$root/lib"
 "${m[@]}" modules_install INSTALL_MOD_PATH="$root" INSTALL_MOD_STRIP=1
 rm -f "$root/lib" "$mod/build" "$mod/source"
-depmod -b "$root" -m /usr/lib/modules "$release"
+depmod -b "$root" -a "$release"
 install -m644 "$obj/arch/arm64/boot/vmlinuz.efi" "$mod/vmlinuz.efi"
 install -m644 "$blob" "$mod/$dtb"
 printf '%s\n' linux-sunfish > "$mod/pkgbase"
