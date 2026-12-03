@@ -1,6 +1,18 @@
 # SPDX-License-Identifier: MIT
 name: Sunfish native ARM64 image build
 on:
+  push:
+    branches:
+      - port/sunfish
+    paths:
+      - .github/workflows/sunfish-arm64-build.yml
+      - sunfish/**
+      - device/sunfish/**
+      - packages/mesa/**
+      - packages/omamobile-device-sunfish/**
+      - rootfs/**
+      - tools/build-rootfs
+      - tools/lib/alarm.sh
   workflow_dispatch:
 permissions:
   contents: read
