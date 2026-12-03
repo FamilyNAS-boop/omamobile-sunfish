@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Assemble a 4096-byte-sector nested GPT in a new regular file, without mounts."""
 import argparse
-import json
 import os
 from pathlib import Path
+import struct
 import subprocess
+import zlib
 import tempfile
 import uuid
 
@@ -61,18 +62,47 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
     disk_guid = uuid.uuid5(root_uuid, "sunfish-gpt")
     esp_guid = uuid.uuid5(root_uuid, "sunfish-esp")
     root_guid = uuid.uuid5(root_uuid, "sunfish-root")
-    spec = (f"label: gpt\nlabel-id: {disk_guid}\nunit: sectors\nsector-size: {sector}\n"
-            f"start={esp_start}, size={root_start-esp_start}, type=U, uuid={esp_guid}, name=omamobile_esp\n"
-            f"start={root_start}, size={size//sector}, type=L, uuid={root_guid}, name=omamobile_root\n")
-    # sfdisk creates the protective MBR, both GPT arrays and their CRCs.
-    sfdisk = ["sfdisk", "--sector-size", str(sector)]
-    subprocess.run(sfdisk + ["--no-reread", "--no-tell-kernel", disk], input=spec, text=True, check=True)
-    layout = json.loads(subprocess.check_output(sfdisk + ["--json", disk]))["partitiontable"]
-    if layout["sectorsize"] != sector or [(p["start"], p["size"]) for p in layout["partitions"]] != [
-            (esp_start, root_start - esp_start), (root_start, size // sector)]:
-        raise ValueError("unexpected GPT geometry")
+    # GPT uses the image's 4096-byte logical sectors, independent of host sfdisk.
+    total_sectors = disk.stat().st_size // sector
+    last_lba = total_sectors - 1
+    table = bytearray(128 * 128)
+    partitions = (
+        (uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b"), esp_guid,
+         esp_start, root_start - 1, "omamobile_esp"),
+        (uuid.UUID("0fc63daf-8483-4772-8e79-3d69d8477de4"), root_guid,
+         root_start, root_start + size // sector - 1, "omamobile_root"),
+    )
+    for index, (kind, guid, first, last, name) in enumerate(partitions):
+        offset = index * 128
+        struct.pack_into("<16s16sQQQ", table, offset, kind.bytes_le, guid.bytes_le,
+                         first, last, 0)
+        table[offset + 56:offset + 56 + len(name) * 2] = name.encode("utf-16-le")
+    table_crc = zlib.crc32(table)
+    table_sectors = len(table) // sector
+
+    def gpt_header(current, backup, entries_lba):
+        header = bytearray(92)
+        struct.pack_into("<8sIIIIQQQQ16sQIII", header, 0, b"EFI PART", 0x10000,
+                         92, 0, 0, current, backup, 2 + table_sectors,
+                         last_lba - table_sectors - 1, disk_guid.bytes_le,
+                         entries_lba, 128, 128, table_crc)
+        struct.pack_into("<I", header, 16, zlib.crc32(header))
+        return header
+
+    mbr = bytearray(512)
+    struct.pack_into("<B3sB3sII", mbr, 446, 0, bytes(3), 0xee, bytes(3),
+                     1, min(last_lba, 0xffffffff))
+    mbr[510:512] = b"\x55\xaa"
     with disk.open("r+b") as f:
+        f.write(mbr)
+        f.seek(sector)
+        f.write(gpt_header(1, last_lba, 2))
+        f.seek(2 * sector)
+        f.write(table)
+        f.seek((last_lba - table_sectors) * sector)
+        f.write(table)
+        f.seek(last_lba * sector)
+        f.write(gpt_header(last_lba, 1, last_lba - table_sectors))
         place(fat, f, esp_start * sector)
         place(args.ext4, f, root_start * sector)
-    subprocess.run(sfdisk + ["--verify", disk], check=True)
     args.output.hardlink_to(disk)

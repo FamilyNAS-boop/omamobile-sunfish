@@ -35,7 +35,7 @@ if [[ $stage == all || $stage == check || $stage == rootfs ]]; then
     commands=(bash python3 git make gcc "${CROSS_COMPILE}gcc" "${CROSS_COMPILE}ld"
         bison flex bc gzip xz zstd rsync perl pkg-config depmod curl tar patch hexdump
         dtc fdtget xxd swig openssl bsdtar gpg flock docker debugfs blkid
-        sfdisk mkfs.fat mmd mcopy mkbootimg)
+        mkfs.fat mmd mcopy mkbootimg)
     missing=0
     for name in "${commands[@]}"; do
         if ! command -v "$name" >/dev/null; then
@@ -48,8 +48,6 @@ if [[ $stage == all || $stage == check || $stage == rootfs ]]; then
     # Use the exact binfmt check that the rootfs builder performs.
     source "$repo/tools/lib/alarm.sh"
     alarm_require_binfmt
-    sfdisk_help=$(sfdisk --help)
-    [[ $sfdisk_help == *--sector-size* ]] || { echo 'sfdisk needs --sector-size support' >&2; exit 1; }
     if [[ $stage == check ]]; then echo 'Sunfish host prerequisite checks passed.'; exit 0; fi
 fi
 
