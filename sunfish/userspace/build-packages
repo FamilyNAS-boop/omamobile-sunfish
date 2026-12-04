@@ -10,14 +10,27 @@ mkdir -p "$ALARM_CACHE" "$XDG_CACHE_HOME" "$repo/out/sunfish" "$repo/keys"
 if [[ ! -f $repo/keys/sunfish/public.asc ]]; then
     (cd "$repo" && tools/local-key-init sunfish)
 fi
+archives=$repo/out/sunfish/package-cache
+if [[ -s $archives/SHA256SUMS ]]; then
+    (cd "$archives" && sha256sum --check SHA256SUMS)
+    mkdir -p "$repo/out/sunfish/repo/aarch64"
+    shopt -s nullglob
+    cached=("$archives"/*.pkg.tar.zst "$archives"/*.pkg.tar.xz)
+    ((${#cached[@]})) || { echo 'Package cache has a manifest but no archives' >&2; exit 1; }
+    cp -- "${cached[@]}" "$repo/out/sunfish/repo/aarch64/"
+    # The previous CI key is never restored. Rotate to this run's local key.
+    (cd "$repo" && tools/build-packages --local sunfish --resign)
+fi
 mapfile -t package_names < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$port/userspace/packages.list")
 package_dirs=()
 for name in "${package_names[@]}"; do
     [[ -f $repo/packages/$name/PKGBUILD ]] || { echo "Missing sunfish package: $name" >&2; exit 1; }
     package_dirs+=("packages/$name")
 done
-(cd "$repo" && tools/build-packages --local sunfish "${package_dirs[@]}")
-for slow_package in mesa hyprland libcamera; do
+(cd "$repo" && tools/build-packages --local sunfish "${package_dirs[@]:0:2}")
+"$port/userspace/check-hypr-stack"
+(cd "$repo" && tools/build-packages --local sunfish "${package_dirs[@]:2}")
+for slow_package in mesa libcamera; do
     # build-packages compares the full pkgver and all split packages, so a
     # restored older cache cannot silently replace the requested recipe.
     (cd "$repo" && tools/build-packages --local sunfish "packages/$slow_package")

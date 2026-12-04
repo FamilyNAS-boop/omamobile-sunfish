@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: 0BSD
+# Arch Linux aquamarine 0.16.0 recipe, pinned for sunfish's Hyprland ABI.
+# Upstream packaging: https://gitlab.archlinux.org/archlinux/packaging/packages/aquamarine
+pkgname=aquamarine
+pkgver=0.16.0
+pkgrel=1
+pkgdesc='Lightweight Wayland rendering backend for the sunfish Hyprland stack'
+arch=(aarch64)
+url=https://github.com/hyprwm/aquamarine
+license=(BSD-3-Clause)
+depends=(libgcc libstdc++ glibc hyprutils libhyprutils.so
+         libdisplay-info libdisplay-info.so libdrm libdrm.so
+         libglvnd libEGL.so libinput libinput.so mesa libgbm.so
+         opengl-driver pixman seatd libseat.so systemd-libs libudev.so
+         wayland libwayland-client.so wayland-protocols)
+makedepends=(cmake hyprwayland-scanner)
+provides=(libaquamarine.so)
+source=("aquamarine-$pkgver.tar.gz::$url/archive/v$pkgver/aquamarine-$pkgver.tar.gz")
+sha256sums=('42339c3096c9de6582c0d71bc86b7e63334a3faf6a2b917d385ad093caf66c3c')
+
+build() {
+    cmake -S "aquamarine-$pkgver" -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+    cmake --build build -j"${JOBS:-4}"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "aquamarine-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Cache package bytes only. Never cache the local signing key or signatures.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+cache=$repo/out/sunfish/package-cache
+packages=$repo/out/sunfish/repo/aarch64
+mkdir -p "$cache"
+rm -f -- "$cache"/*.pkg.tar.zst "$cache"/*.pkg.tar.xz "$cache"/SHA256SUMS
+shopt -s nullglob
+archives=("$packages"/*.pkg.tar.zst "$packages"/*.pkg.tar.xz)
+for archive in "${archives[@]}"; do cp -- "$archive" "$cache/"; done
+if ((${#archives[@]})); then
+    names=()
+    for archive in "${archives[@]}"; do names+=("${archive##*/}"); done
+    (cd "$cache" && sha256sum -- "${names[@]}" > SHA256SUMS)
+fi

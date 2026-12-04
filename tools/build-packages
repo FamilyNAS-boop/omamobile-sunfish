@@ -30,10 +30,9 @@
 #                    under --local a missing or untrusted .sig stops the run
 #                    with nothing imported
 #     --list         print what would be built and what is up to date
-#     --resign       build nothing: sign every package in out/repo and the
-#                    database again with the release key, replacing older
-#                    signatures (from the original key, keys/gnupg). Then
-#                    tools/repo-publish --no-build development publishes them
+#     --resign       build nothing: sign every package in the selected repository
+#                    and its index again. With --local, this rekeys unsigned
+#                    cached package archives using the current contributor key.
 #     --local NAME   a contributor's build for device NAME (review lesson L-7):
 #                    the repository is out/NAME/repo/aarch64, the signing key
 #                    keys/NAME (tools/local-key-init), and the build image also
@@ -130,7 +129,6 @@ if [[ -n $local_name ]]; then
   # A contributor's own key, never the maintainer's (review lesson L-7)
   [[ $local_name =~ ^[a-z0-9]+$ && -f device/$local_name/device.conf ]] \
     || alarm_die "--local needs a device codename with a device/<codename>/device.conf"
-  ((resign == 0)) || alarm_die "--resign is for the maintainer's out/repo, not --local"
   repo=out/$local_name/repo/aarch64
   skipfile=$(dirname "$repo")/.skipped
   keydir=keys/$local_name
@@ -425,7 +423,8 @@ if ((pins_changed)); then
 fi
 
 if ((resign)); then
-  [[ -f $repo/omamobile.db ]] || alarm_die "$repo has no index to sign again"
+  [[ -n $local_name || -f $repo/omamobile.db ]] || alarm_die "$repo has no index to sign again"
+  compgen -G "$repo/*.pkg.tar.*" >/dev/null || alarm_die "$repo has no packages to sign"
   alarm_say "Signing every package in $repo again with $key"
   # New signatures beside the old ones first; the old ones are replaced only
   # when every package has one, so a failure leaves the repository as it was.

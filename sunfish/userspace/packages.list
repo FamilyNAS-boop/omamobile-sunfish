@@ -1,3 +1,6 @@
+# Build and validate this compatible Hyprland ABI stack before applications.
+aquamarine-sunfish
+hyprland
 # Common OmaMobile and Omarchy experience, in dependency order.
 # omamobile-apps retains upstream defaults and their native app dependencies.
 omamobile-keyring

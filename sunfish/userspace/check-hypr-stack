@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Ask pacman in the actual ARM64 build image to resolve the full compositor
+# stack before spending time on the application packages and rootfs.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+export ALARM_CACHE=${ALARM_CACHE:-$repo/out/sunfish/cache/alarm}
+export ALARM_LOCAL_KEY=$repo/keys/sunfish/public.asc
+# shellcheck source=../../tools/lib/alarm.sh
+source "$repo/tools/lib/alarm.sh"
+alarm_fetch
+image=$(alarm_build_image "$repo")
+docker run --rm --platform linux/arm64 \
+    -v "$repo/out/sunfish/repo/aarch64:/repo/aarch64:ro" \
+    "$image" bash -ec '
+      sed -i "0,/^\[omarchy\]/s//[omamobile]\nServer = file:\/\/\/repo\/\$arch\n\n[omarchy]/" /etc/pacman.conf
+      pacman -Syu --noconfirm >/tmp/upgrade.log 2>&1 || { tail -35 /tmp/upgrade.log; exit 1; }
+      pacman -Sy --noconfirm >/dev/null
+      for package in aquamarine hyprland; do
+        selected=$(pacman -Si "$package" | awk -F: "/^Repository[[:space:]]*:/ {gsub(/[[:space:]]/, \"\", \$2); print \$2; exit}")
+        test "$selected" = omamobile || { echo "$package selected from [$selected], expected [omamobile]" >&2; exit 1; }
+      done
+      pacman -Sp --noconfirm omarchy hyprland hyprtoolkit hyprland-guiutils \
+        xdg-desktop-portal-hyprland hyprgraphics aquamarine >/tmp/hyprland-plan
+      test -s /tmp/hyprland-plan
+      echo "Hyprland, Omarchy, toolkit, graphics, Aquamarine and portal dependency plan resolved."
+    '
