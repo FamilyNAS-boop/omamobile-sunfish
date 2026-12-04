@@ -53,7 +53,13 @@ pass "keyrings: Arch Linux ARM, Omarchy, Omamobile"
 
 conf=$(cat_ /etc/pacman.conf)
 order=$(grep -o '^\[[a-z]*\]' <<<"$conf" | tr -d '[]' | tr '\n' ' ')
-[[ $order == "options omamobile omarchy core extra alarm aur " ]] || fail "pacman.conf repository order: $order"
+if grep -q '^omamobile-device-sunfish .* omamobile$' <<<"$(cat_ /usr/share/omamobile/rootfs/MANIFEST)"; then
+    expected_order="options omamobile core extra alarm aur omarchy "
+else
+    expected_order="options omamobile omarchy core extra alarm aur "
+fi
+
+[[ $order == "$expected_order" ]] || fail "pacman.conf repository order: $order"
 servers=$(cat_ /etc/pacman.d/omamobile-mirrorlist | grep -E '^[[:space:]]*Server' || true)
 case $servers in
   'Server = https://pkgs.omamobile.org/stable/$arch') channel=stable ;;
