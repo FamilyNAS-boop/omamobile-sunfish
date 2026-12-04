@@ -133,16 +133,18 @@ esac
              "This permission can be changed at any time from the privacy settings", options],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True), handle
 
-    def wait_request():
+    def wait_request(proc):
         path = os.path.join(work, "request.json")
         for _ in range(100):
+            if proc.poll() is not None:
+                raise RuntimeError("the portal service exited: %s" % proc.stderr.read().decode())
             if os.path.exists(path):
                 with open(path) as f:
                     value = json.load(f)
                 os.remove(path)
                 return value
             time.sleep(0.05)
-        return None
+        raise TimeoutError("the portal service did not send a sheet request")
 
     def answer(request_id, what):
         sheet = dbus.SessionBus().get_object(pa.BUS_NAME, pa.SHEET_PATH)
@@ -175,7 +177,7 @@ esac
     proc = start()
     try:
         call, _ = ask("t1")
-        request = wait_request()
+        request = wait_request(proc)
         check("the sheet gets the request", request is not None and request["title"] == "Allow Test Camera to use the camera?"
               and request["appIcon"] == "org.example.Cam", json.dumps(request))
         check("Allow answers", answer(request["id"], "allow"))
@@ -184,22 +186,36 @@ esac
         check("an answered request can't be answered again", not answer(request["id"], "deny"))
 
         call, _ = ask("t2")
-        request = wait_request()
+        request = wait_request(proc)
         check("a bad answer is refused", not answer(request["id"], "yes"))
         answer(request["id"], "deny")
         out, err = call.communicate(timeout=10)
         check("Don't allow is response 1", out.strip() == "(uint32 1, @a{sv} {})", out + err)
 
         call, _ = ask("t3", options="{'choices': <[('c1', 'Remember', @a(ss) [], 'true')]>}")
-        request = wait_request()
+        request = wait_request(proc)
         answer(request["id"], "allow")
         out, err = call.communicate(timeout=10)
         check("choices come back", out.strip() == "(uint32 0, {'choices': <[('c1', 'true')]>})", out + err)
 
+        # Two outstanding portal calls keep separate handles and answers.
+        first, _ = ask("concurrent1")
+        first_request = wait_request(proc)
+        second, _ = ask("concurrent2")
+        second_request = wait_request(proc)
+        check("concurrent requests have distinct ids", first_request["id"] != second_request["id"])
+        check("second request denies independently", answer(second_request["id"], "deny"))
+        check("first request allows independently", answer(first_request["id"], "allow"))
+        first_out, first_err = first.communicate(timeout=10)
+        second_out, second_err = second.communicate(timeout=10)
+        check("concurrent portal responses stay separate",
+              first_out.strip() == "(uint32 0, @a{sv} {})" and second_out.strip() == "(uint32 1, @a{sv} {})",
+              first_out + first_err + second_out + second_err)
+
         logged()
         started = time.monotonic()
         call, _ = ask("t4")
-        request = wait_request()
+        request = wait_request(proc)
         out, err = call.communicate(timeout=10)
         took = time.monotonic() - started
         check("no answer times out with an error, not a response",
@@ -207,7 +223,7 @@ esac
         check("a timed-out sheet is taken back", '"id": "%s"' % request["id"] in logged_soon('"id": "%s"' % request["id"]))
 
         call, handle = ask("t5")
-        request = wait_request()
+        request = wait_request(proc)
         dbus.SessionBus().get_object(pa.BUS_NAME, handle).Close(dbus_interface=pa.REQUEST_IFACE)
         out, err = call.communicate(timeout=10)
         check("the app closing its request ends it with an error", call.returncode != 0 and pa.ERROR in err, out + err)
@@ -219,7 +235,7 @@ esac
         logged()
         started = time.monotonic()
         call, _ = ask("t6")
-        request = wait_request()
+        request = wait_request(proc)
         check("Back's dismiss is taken", answer(request["id"], "dismiss"))
         out, err = call.communicate(timeout=10)
         check("a dismissed request ends with an error, not a stored No",
@@ -248,7 +264,7 @@ esac
     proc = start()
     try:
         call, _ = ask("t6")
-        wait_request()
+        wait_request(proc)
         stop(proc)
         out, err = call.communicate(timeout=10)
         check("a stopping service answers with an error", call.returncode != 0, out + err)
