@@ -45,8 +45,9 @@
 # our patches were checked against) are added by every maintainer's run: fetched
 # once, checked against the SHA-256 listed there, and signed with the release
 # key like our own; out/repo keeps them, and a line removed there takes its
-# package out at the next run. A --local repository gets them from
-# tools/fetch-published instead.
+# package out at the next run. A --local sunfish build imports the pinned
+# Omarchy pair by SHA-256 and signs it with its per-run key. Other local
+# builds use tools/fetch-published.
 #
 # Mesa, Hyprland and libcamera are large C/C++ builds: under qemu-user on a
 # laptop they take hours (Mesa the longest). They're built only when named or
@@ -297,6 +298,7 @@ done
 pinlist=rootfs/packages.pinned
 pinstate=$(dirname "$repo")/.pinned
 pins_changed=0
+source tools/lib/pin-records.sh
 our_names() {
   local d
   for d in packages/*/PKGBUILD; do pkg_names "${d%/PKGBUILD}"; done | tr ' ' '\n' | sed '/^$/d' | sort -u
@@ -331,7 +333,7 @@ sync_pins() {
     add_to_repo "$tmp/$base"
     rm -rf "$tmp"
     pins_changed=1
-  done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$pinlist" 2>/dev/null || true)
+  done < <(omamobile_pin_records "$pinlist" "$local_name")
   if [[ -f $pinstate ]]; then
     while read -r f; do
       [[ -n $f && " ${want[*]} " != *" $f "* && -e $repo/$f ]] || continue
@@ -342,7 +344,7 @@ sync_pins() {
   fi
   printf '%s\n' ${want[@]+"${want[@]}"} | sed '/^$/d' > "$pinstate"
 }
-if [[ -z $local_name ]] && ((resign == 0)); then sync_pins; fi
+if [[ -z $local_name || $local_name == sunfish ]] && ((resign == 0)); then sync_pins; fi
 
 build=()
 for d in "${dirs[@]}"; do
@@ -419,6 +421,9 @@ sign_and_index() {
 # dependencies from it (omamobile-omarchy depends on omarchy)
 if ((pins_changed)); then
   alarm_say "Indexing the pinned packages"
+  # A first local build can reach this before any package build downloads
+  # the signed Arch Linux ARM base tarball used by repo-add.
+  if ! command -v repo-add >/dev/null; then alarm_fetch; fi
   sign_and_index
 fi
 

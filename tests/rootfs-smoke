@@ -98,6 +98,11 @@ pass "first boot unit, sshd, NetworkManager, networkd and SDDM enabled"
 
 manifest=$(cat_ /usr/share/omamobile/rootfs/MANIFEST)
 grep -q '^version: ' <<<"$manifest" || fail "MANIFEST in the image"
+if grep -q '^omamobile-device-sunfish [^ ]* omamobile$' <<<"$manifest"; then
+  grep -q '^omarchy [^ ]* omamobile$' <<<"$manifest" || fail 'sunfish uses the pinned Omarchy package'
+  grep -q '^nautilus [^ ]* ' <<<"$manifest" || fail 'sunfish retains Nautilus for file manager shortcuts'
+  ! grep -q '^folio [^ ]* ' <<<"$manifest" || fail 'sunfish omits Folio, which conflicts with Nautilus'
+fi
 release=$(sed -n 's/^kernel modules: \([^ ]*\) .*/\1/p' <<<"$manifest")
 [[ -n $release ]] && exists "/usr/lib/modules/$release/modules.dep" || fail "kernel modules for $release, with depmod run"
 grep -q '^omamobile-device-[a-z0-9]* .* omamobile$' <<<"$manifest" || fail "a device package from [omamobile] in the MANIFEST"

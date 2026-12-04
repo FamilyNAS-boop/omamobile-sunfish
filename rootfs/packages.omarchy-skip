@@ -29,3 +29,7 @@ fcitx5-chinese-addons
 fcitx5-hangul
 fcitx5-mozc
 fcitx5-table-extra
+# Omarchy 4.6 adds Folio, which owns org.freedesktop.FileManager1.service.
+# Nautilus supplies the file manager used by the shell and owns that same
+# D-Bus service; pacman correctly refuses both packages in one image.
+folio

@@ -137,10 +137,16 @@ say "Omarchy's package list: ${#want[@]} packages (${#unavailable[@]} not built 
 pacstrap -C /etc/pacman.conf -c -M "$T" --needed "${want[@]}" >/var/log/pacstrap-omarchy.log 2>&1 || { tail -40 /var/log/pacstrap-omarchy.log; die "pacstrap (Omarchy's list) failed"; }
 if [[ $DEVICE == sunfish ]]; then
   bash /src/rootfs/check-sunfish-graphics "$T" Omarchy
+  pacman -r "$T" -Q nautilus >/dev/null || die 'Omarchy did not install Nautilus'
+  ! pacman -r "$T" -Q folio >/dev/null 2>&1 || die 'Folio was pulled in despite the Nautilus conflict'
 fi
 
 say "Omamobile packages: ${ours_present[*]}"
 pacstrap -C /etc/pacman.conf -c -M "$T" --needed "${ours_present[@]}" >/var/log/pacstrap-omamobile.log 2>&1 || { tail -40 /var/log/pacstrap-omamobile.log; die "pacstrap (Omamobile) failed"; }
+if [[ $DEVICE == sunfish ]]; then
+  pacman -r "$T" -Q nautilus >/dev/null || die 'Nautilus is missing after Omamobile installation'
+  ! pacman -r "$T" -Q folio >/dev/null 2>&1 || die 'an Omamobile dependency installed conflicting Folio'
+fi
 
 say "pacman.conf and the [omamobile] repository"
 sed "s/@OMARCHY_CHANNEL@/$OMARCHY_CHANNEL/" /src/rootfs/pacman.conf > "$T/etc/pacman.conf"

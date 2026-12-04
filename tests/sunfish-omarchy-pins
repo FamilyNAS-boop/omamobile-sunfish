@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+source tools/lib/pin-records.sh
+mapfile -t pins < <(omamobile_pin_records rootfs/packages.pinned sunfish)
+[[ ${#pins[@]} == 2 ]] || { echo 'sunfish needs exactly two Omarchy pins' >&2; exit 1; }
+names=()
+for row in "${pins[@]}"; do
+  read -r sum upstream fallback <<<"$row"
+  [[ $sum =~ ^[0-9a-f]{64}$ ]] || exit 1
+  [[ $upstream == https://pkgs.omarchy.org/stable/aarch64/* ]] || exit 1
+  [[ $fallback == https://pkgs.omamobile.org/stable/aarch64/${upstream##*/} ]] || exit 1
+  names+=("${upstream##*/}")
+done
+[[ ${names[*]} == 'omarchy-4.5.0-3-aarch64.pkg.tar.zst omarchy-settings-4.5.0-3-aarch64.pkg.tar.zst' ]] || exit 1
+[[ $(omamobile_pin_records rootfs/packages.pinned | wc -l) -gt 2 ]] || exit 1
+grep -qxF folio rootfs/packages.omarchy-skip
+! grep -qxF folio rootfs/packages.base
+! grep -qxF folio rootfs/packages.omamobile
+grep -q 'for package in mesa aquamarine hyprland vulkan-freedreno omarchy omarchy-settings' sunfish/userspace/check-hypr-stack
+echo 'ok - sunfish selects the pinned Omarchy pair and excludes conflicting Folio'

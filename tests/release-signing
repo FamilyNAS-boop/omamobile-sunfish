@@ -31,7 +31,7 @@ trap cleanup EXIT
 
 mkdir -p "$R/tools/lib" "$R/packages/omamobile-keyring" "$R/keys" "$R/out/repo/aarch64" "$t/bin"
 cp tools/build-packages tools/repo-publish "$R/tools/"
-cp tools/lib/alarm.sh tools/lib/signing.sh "$R/tools/lib/"
+cp tools/lib/alarm.sh tools/lib/signing.sh tools/lib/pin-records.sh "$R/tools/lib/"
 run() { (cd "$R" && PATH="$t/bin:$PATH" "$@") > "$t/log" 2>&1; }
 
 # The original key: one signing key. The release key as tools/release-key-init
