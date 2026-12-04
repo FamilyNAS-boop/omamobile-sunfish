@@ -47,8 +47,7 @@ import sys
 
 import gi
 gi.require_version('Gio', '2.0')
-gi.require_version('GLibUnix', '2.0')
-from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
+from gi.repository import Gio, GLib  # noqa: E402
 
 NAME = 'net.hadess.SensorProxy'
 PATH = '/net/hadess/SensorProxy'
@@ -276,11 +275,11 @@ class Proxy:
                       'LightLevel': 0.0, 'ProximityNear': False, 'CompassHeading': -1.0}
         info = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
         compass = Gio.DBusNodeInfo.new_for_xml(COMPASS_XML).interfaces[0]
-        bus.register_object_with_closures2(PATH, info, self._call, self._get, None)
-        bus.register_object_with_closures2(PATH + '/Compass', compass, self._compass_call,
-                                           self._compass_get, None)
+        bus.register_object(PATH, info, self._call, self._get, None)
+        bus.register_object(PATH + '/Compass', compass, self._compass_call,
+                            self._compass_get, None)
         gyro = Gio.DBusNodeInfo.new_for_xml(GYRO_XML).interfaces[0]
-        bus.register_object_with_closures2(PATH + '/Gyro', gyro, self._gyro_call, self._gyro_get, None)
+        bus.register_object(PATH + '/Gyro', gyro, self._gyro_call, self._gyro_get, None)
         bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
                              '/org/freedesktop/DBus', None, Gio.DBusSignalFlags.NONE,
                              self._owner_changed)
@@ -471,8 +470,8 @@ def main(argv=None):
         loop.quit()
 
     Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.NONE, None, lost)
-    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
-    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
     loop.run()
     return 0
 

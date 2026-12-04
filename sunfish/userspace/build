@@ -17,21 +17,7 @@ modules=$kernel/root/usr/lib/modules/$release
     echo 'matching sunfish kernel, modules and DTB are required' >&2; exit 1;
 }
 (cd "$kernel" && sha256sum --check --status SHA256SUMS)
-mkdir -p "$repo/out/sunfish" "$repo/keys"
-if [[ ! -f $repo/keys/sunfish/public.asc ]]; then
-    (cd "$repo" && tools/local-key-init sunfish)
-fi
-if [[ ! -s $repo/out/sunfish/repo/aarch64/omamobile.db ]]; then
-    (cd "$repo" && tools/build-packages --local sunfish)
-fi
-for slow_package in mesa hyprland libcamera; do
-    if ! compgen -G "$repo/out/sunfish/repo/aarch64/$slow_package-*.pkg.tar.*" >/dev/null; then
-        (cd "$repo" && tools/build-packages --local sunfish "packages/$slow_package")
-    fi
-done
-if ! compgen -G "$repo/out/sunfish/repo/aarch64/vulkan-freedreno-*.pkg.tar.*" >/dev/null; then
-    (cd "$repo" && tools/build-packages --local sunfish packages/mesa)
-fi
+"$port/userspace/build-packages"
 stage=$(mktemp -d "$repo/out/sunfish/.root-build.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 if [[ -n ${SUNFISH_FIRMWARE_TREE:-} || -n ${SUNFISH_WIFI_BOARD:-} ]]; then

@@ -88,6 +88,29 @@ jobs:
         with:
           path: out/sunfish/sunfish-uboot.img
           key: sunfish-arm64-uboot-${{ hashFiles('sunfish/boot/build-uboot', 'sunfish/boot/pack-uboot', 'sunfish/boot/mkbootimg', 'sunfish/boot/check-mkbootimg') }}
+      - name: Restore completed userspace packages
+        id: package-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            out/sunfish/repo
+            keys/sunfish
+          key: sunfish-arm64-packages-${{ hashFiles('sunfish/userspace/packages.list', 'packages/**/PKGBUILD', 'packages/**/version') }}
+          restore-keys: |
+            sunfish-arm64-packages-
+      - name: Build sunfish userspace packages
+        run: |
+          mkdir -p out/ci-logs
+          set -o pipefail
+          sunfish/userspace/build-packages 2>&1 | tee out/ci-logs/packages.log
+      - name: Save completed userspace packages
+        if: always() && steps.package-cache.outputs.cache-hit != 'true' && hashFiles('out/sunfish/repo/aarch64/omamobile.db') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            out/sunfish/repo
+            keys/sunfish
+          key: sunfish-arm64-packages-${{ hashFiles('sunfish/userspace/packages.list', 'packages/**/PKGBUILD', 'packages/**/version') }}
       - name: Build packages, rootfs and experimental image
         run: |
           mkdir -p out/ci-logs

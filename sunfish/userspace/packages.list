@@ -1,0 +1,20 @@
+# Common OmaMobile and Omarchy experience, in dependency order.
+# omamobile-apps retains upstream defaults and their native app dependencies.
+omamobile-keyring
+libfprint
+neard
+omacam
+omatel
+omaphone
+omamessages
+omamobile-settings
+omamobile-apps
+omamobile-mirror
+omamobile-omarchy
+omamobile-owl-widgets
+omamobile-shell
+omamobile-firstboot
+omamobile-voice
+# Sunfish-specific settings and ADSP listener. AoC sensors are Tensor-only.
+hexagonrpc-sunfish
+omamobile-device-sunfish

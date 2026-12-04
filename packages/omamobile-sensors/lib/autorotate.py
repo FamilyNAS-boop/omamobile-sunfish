@@ -31,8 +31,7 @@ import sys
 
 import gi
 gi.require_version('Gio', '2.0')
-gi.require_version('GLibUnix', '2.0')
-from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
+from gi.repository import Gio, GLib  # noqa: E402
 
 NAME = 'net.hadess.SensorProxy'
 PATH = '/net/hadess/SensorProxy'
@@ -199,8 +198,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     Rotator(a)
     loop = GLib.MainLoop()
-    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
-    GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
     loop.run()
     return 0
 

@@ -42,7 +42,7 @@ source /src/rootfs/resolve.sh
 source /src/rootfs/first-boot.sh
 
 mapfile -t base < <(list /src/rootfs/packages.base)
-[[ $DEVICE != sunfish ]] || base+=(mkinitcpio)
+[[ $DEVICE != sunfish ]] || base+=(mkinitcpio iio-sensor-proxy)
 mapfile -t ours < <(list /src/rootfs/packages.omamobile)
 if [[ $DEVICE == sunfish ]]; then
   # Panfrost is a Mali driver; the sunfish Mesa package supplies Freedreno.
