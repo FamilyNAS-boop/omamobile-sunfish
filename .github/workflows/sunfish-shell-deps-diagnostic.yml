@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MIT
+name: Sunfish shell dependency diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install package tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl gnupg libarchive-tools zstd
+      - uses: actions/cache/restore@v4
+        with:
+          path: out/sunfish/package-cache
+          key: sunfish-arm64-package-archives-7443b308ebccece98000d03fa485c39b014197ff
+      - name: Diagnose complete shell dependency transaction
+        env:
+          ALARM_CACHE: ${{ github.workspace }}/out/sunfish/cache/alarm
+        run: |
+          set -euo pipefail
+          mkdir -p out/ci-logs out/sunfish/repo/aarch64
+          (cd out/sunfish/package-cache && sha256sum -c SHA256SUMS)
+          cp out/sunfish/package-cache/*.pkg.tar.zst out/sunfish/repo/aarch64/
+          tools/local-key-init sunfish
+          tools/build-packages --local sunfish --resign
+          source tools/lib/alarm.sh
+          export ALARM_LOCAL_KEY="$PWD/keys/sunfish/public.asc"
+          image=$(alarm_build_image "$PWD")
+          docker run --rm --platform linux/arm64 \
+            -v "$PWD/out/sunfish/repo/aarch64:/repo/aarch64:ro" \
+            -v "$PWD/packages/omamobile-shell:/work/shell:ro" \
+            -v "$PWD/sunfish/userspace/pacman-priority:/sunfish-pacman-priority:ro" \
+            -v "$PWD/out/ci-logs:/logs" "$image" bash -c '
+              sed -i "0,/^\[omarchy\]/s//[omamobile]\nServer = file:\/\/\/repo\/\$arch\n\n[omarchy]/" /etc/pacman.conf
+              python3 /sunfish-pacman-priority /etc/pacman.conf
+              pacman -Sy >/logs/sync.log 2>&1
+              pacman -S --noconfirm --needed --asdeps mesa >/logs/mesa.log 2>&1
+              cd /work/shell
+              info=$(su builder -c "makepkg --printsrcinfo")
+              wanted=$(awk '\''$1 ~ /^(depends|makedepends|checkdepends)$/ {print $3}'\'' <<<"$info" | sed "s/[<>=].*//" | sort -u)
+              install=()
+              for dep in $wanted; do
+                if [[ $dep == opengl-driver ]] && pacman -T opengl-driver >/dev/null 2>&1; then continue; fi
+                pacman -Sddp --print-format %n "$dep" >/dev/null 2>&1 && install+=("$dep")
+              done
+              printf "%s\n" "${install[@]}" >/logs/requested-packages.txt
+              pacman -S --debug --noconfirm --needed --asdeps "${install[@]}" >/logs/transaction.log 2>&1
+              echo $? >/logs/transaction.exit
+              grep -iE "conflict|removing.*target|mesa-aurora" /logs/transaction.log | tail -100
+            ' || true
+          test -s out/ci-logs/transaction.log
+      - name: Publish full pacman diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunfish-shell-dependency-diagnostic-${{ github.run_id }}
+          path: out/ci-logs/
+          retention-days: 30
