@@ -12,16 +12,23 @@ alarm_fetch
 image=$(alarm_build_image "$repo")
 docker run --rm --platform linux/arm64 \
     -v "$repo/out/sunfish/repo/aarch64:/repo/aarch64:ro" \
+    -v "$repo/sunfish/userspace/pacman-priority:/sunfish-pacman-priority:ro" \
     "$image" bash -ec '
       sed -i "0,/^\[omarchy\]/s//[omamobile]\nServer = file:\/\/\/repo\/\$arch\n\n[omarchy]/" /etc/pacman.conf
+      python3 /sunfish-pacman-priority /etc/pacman.conf
       pacman -Syu --noconfirm >/tmp/upgrade.log 2>&1 || { tail -35 /tmp/upgrade.log; exit 1; }
       pacman -Sy --noconfirm >/dev/null
-      for package in aquamarine hyprland; do
+      for package in mesa aquamarine hyprland vulkan-freedreno; do
         selected=$(pacman -Si "$package" | awk -F: "/^Repository[[:space:]]*:/ {gsub(/[[:space:]]/, \"\", \$2); print \$2; exit}")
         test "$selected" = omamobile || { echo "$package selected from [$selected], expected [omamobile]" >&2; exit 1; }
       done
       pacman -Sp --noconfirm omarchy hyprland hyprtoolkit hyprland-guiutils \
-        xdg-desktop-portal-hyprland hyprgraphics aquamarine >/tmp/hyprland-plan
+        xdg-desktop-portal-hyprland hyprgraphics aquamarine mesa vulkan-freedreno \
+        libglvnd libdrm quickshell >/tmp/hyprland-plan
       test -s /tmp/hyprland-plan
-      echo "Hyprland, Omarchy, toolkit, graphics, Aquamarine and portal dependency plan resolved."
+      ! grep -q mesa-aurora /tmp/hyprland-plan
+      files=(/repo/aarch64/vulkan-freedreno-*.pkg.tar.zst)
+      test "${#files[@]}" = 1
+      bsdtar -tf "${files[0]}" | grep -q "usr/lib/libvulkan_freedreno.so"
+      echo "Freedreno Mesa, Hyprland, Omarchy, toolkit, graphics and portal dependency plan resolved."
     '

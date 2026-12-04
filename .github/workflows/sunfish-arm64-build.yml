@@ -33,6 +33,8 @@ jobs:
         run: |
           test "$(uname -m)" = aarch64
           df -h .
+          test "$(df -Pk . | awk 'NR == 2 {print $4}')" -ge 20971520
+          test "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -ge 6291456
           docker --version
       - name: Install build and image tools
         run: |

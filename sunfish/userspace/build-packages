@@ -27,10 +27,11 @@ for name in "${package_names[@]}"; do
     [[ -f $repo/packages/$name/PKGBUILD ]] || { echo "Missing sunfish package: $name" >&2; exit 1; }
     package_dirs+=("packages/$name")
 done
+(cd "$repo" && tools/build-packages --local sunfish packages/mesa)
 (cd "$repo" && tools/build-packages --local sunfish "${package_dirs[@]:0:2}")
 "$port/userspace/check-hypr-stack"
 (cd "$repo" && tools/build-packages --local sunfish "${package_dirs[@]:2}")
-for slow_package in mesa libcamera; do
+for slow_package in libcamera; do
     # build-packages compares the full pkgver and all split packages, so a
     # restored older cache cannot silently replace the requested recipe.
     (cd "$repo" && tools/build-packages --local sunfish "packages/$slow_package")

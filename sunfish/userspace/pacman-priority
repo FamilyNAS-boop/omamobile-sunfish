@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Prefer Arch Linux ARM's graphics ABI; retain Omarchy for its packages."""
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines(keepends=True)
+start = lines.index('[omarchy]\n')
+end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('[')), len(lines))
+block = lines[start:end]
+lines[start:end] = []
+assert '[extra]\n' in lines and len(block) > 1
+path.write_text(''.join(lines).rstrip() + '\n\n' + ''.join(block))

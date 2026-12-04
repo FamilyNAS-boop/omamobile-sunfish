@@ -3,13 +3,13 @@
 # Upstream packaging: https://gitlab.archlinux.org/archlinux/packaging/packages/aquamarine
 pkgname=aquamarine
 pkgver=0.16.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Lightweight Wayland rendering backend for the sunfish Hyprland stack'
 arch=(aarch64)
 url=https://github.com/hyprwm/aquamarine
 license=(BSD-3-Clause)
 depends=(libgcc libstdc++ glibc hyprutils libhyprutils.so
-         libdisplay-info libdisplay-info.so libdrm libdrm.so
+         libdisplay-info libdisplay-info.so libdrm
          libglvnd libEGL.so libinput libinput.so mesa libgbm.so
          opengl-driver pixman seatd libseat.so systemd-libs libudev.so
          wayland libwayland-client.so wayland-protocols)
