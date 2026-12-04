@@ -18,4 +18,8 @@ cmp packages/omamobile-device-sunfish/rootfs/usr/share/licenses/omamobile-device
   "$t/pkg/usr/share/licenses/omamobile-device-sunfish/GPL-2.0"
 test -s "$t/pkg/usr/lib/udev/rules.d/81-sunfish-input.rules"
 test -s "$t/pkg/usr/lib/systemd/system/sunfish-adsp@.service"
+grep -qxF 'Server = file:///var/lib/omamobile/repo/$arch' \
+  "$t/pkg/etc/pacman.d/omamobile-mirrorlist"
+grep -qF 'backup=(etc/pacman.d/omamobile-mirrorlist)' \
+  "$t/work/omamobile-device-sunfish/PKGBUILD"
 echo 'ok - sunfish device package installs from an isolated package directory'

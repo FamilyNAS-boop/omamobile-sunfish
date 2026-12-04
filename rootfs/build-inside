@@ -111,8 +111,7 @@ if [[ $DEVICE == sunfish ]]; then
   # Establish the local Freedreno/OpenGL provider before Omarchy dependencies.
   pacstrap -C /etc/pacman.conf -c -M "$T" mesa vulkan-freedreno >/var/log/pacstrap-sunfish-mesa.log 2>&1 ||
     { tail -40 /var/log/pacstrap-sunfish-mesa.log; die 'sunfish Mesa bootstrap failed'; }
-  arch-chroot "$T" pacman -Q mesa vulkan-freedreno >/dev/null
-  ! arch-chroot "$T" pacman -Q mesa-aurora >/dev/null 2>&1 || die 'mesa-aurora replaced sunfish Mesa'
+  bash /src/rootfs/check-sunfish-graphics "$T" bootstrap
 fi
 say "Base system and Omarchy (${#base[@]} packages)"
 pacstrap -C /etc/pacman.conf -c -M "$T" "${base[@]}" >/var/log/pacstrap-base.log 2>&1 || { tail -40 /var/log/pacstrap-base.log; die "pacstrap failed"; }
@@ -137,8 +136,7 @@ want=("${ok_pkgs[@]}") unavailable=("${absent_pkgs[@]}")
 say "Omarchy's package list: ${#want[@]} packages (${#unavailable[@]} not built for aarch64, ${#skip[@]} skipped)"
 pacstrap -C /etc/pacman.conf -c -M "$T" --needed "${want[@]}" >/var/log/pacstrap-omarchy.log 2>&1 || { tail -40 /var/log/pacstrap-omarchy.log; die "pacstrap (Omarchy's list) failed"; }
 if [[ $DEVICE == sunfish ]]; then
-  arch-chroot "$T" pacman -Q mesa vulkan-freedreno >/dev/null
-  ! arch-chroot "$T" pacman -Q mesa-aurora >/dev/null 2>&1 || die 'Omarchy replaced sunfish Mesa'
+  bash /src/rootfs/check-sunfish-graphics "$T" Omarchy
 fi
 
 say "Omamobile packages: ${ours_present[*]}"

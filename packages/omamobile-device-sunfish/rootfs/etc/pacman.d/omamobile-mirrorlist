@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+# Experimental sunfish images follow the signed repository in the rootfs.
+# rootfs/build-inside selects the requested channel while assembling an image.
+Server = file:///var/lib/omamobile/repo/$arch

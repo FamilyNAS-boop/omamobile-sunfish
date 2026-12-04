@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Query the target package database from the build container. The first
+# check runs before base and pacman exist inside the target rootfs.
+set -euo pipefail
+[[ $# == 2 ]] || { echo 'usage: check-sunfish-graphics TARGET PHASE' >&2; exit 2; }
+root=$1 phase=$2
+pacman -r "$root" -Q mesa vulkan-freedreno >/dev/null || {
+    echo "error: $phase did not install Mesa and vulkan-freedreno" >&2
+    exit 1
+}
+if pacman -r "$root" -Q mesa-aurora >/dev/null 2>&1; then
+    echo "error: $phase replaced sunfish Mesa with mesa-aurora" >&2
+    exit 1
+fi

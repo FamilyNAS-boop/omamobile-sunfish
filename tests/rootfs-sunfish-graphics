@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# The Mesa bootstrap runs before the target has base or /usr/bin/pacman.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+t=$(mktemp -d)
+trap 'rm -rf -- "$t"' EXIT
+mkdir -p "$t/bin" "$t/target/var/lib/pacman/local"
+test ! -e "$t/target/usr/bin/pacman"
+cat > "$t/bin/pacman" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# -ge 4 && $1 == -r && $2 == "$EXPECTED_ROOT" && $3 == -Q ]] || exit 2
+shift 3
+for package; do
+    test -e "$EXPECTED_ROOT/var/lib/pacman/local/$package" || exit 1
+done
+MOCK
+chmod +x "$t/bin/pacman"
+export EXPECTED_ROOT="$t/target" PATH="$t/bin:$PATH"
+touch "$t/target/var/lib/pacman/local/mesa" \
+  "$t/target/var/lib/pacman/local/vulkan-freedreno"
+bash rootfs/check-sunfish-graphics "$t/target" bootstrap
+rm "$t/target/var/lib/pacman/local/vulkan-freedreno"
+if bash rootfs/check-sunfish-graphics "$t/target" bootstrap >"$t/out" 2>&1; then
+    echo 'missing Freedreno passed' >&2; exit 1
+fi
+grep -q 'did not install Mesa and vulkan-freedreno' "$t/out"
+touch "$t/target/var/lib/pacman/local/vulkan-freedreno" \
+  "$t/target/var/lib/pacman/local/mesa-aurora"
+if bash rootfs/check-sunfish-graphics "$t/target" Omarchy >"$t/out" 2>&1; then
+    echo 'mesa-aurora replacement passed' >&2; exit 1
+fi
+grep -q 'replaced sunfish Mesa with mesa-aurora' "$t/out"
+python3 - <<'PY'
+from pathlib import Path
+s = Path('rootfs/build-inside').read_text()
+bootstrap = s.index('bash /src/rootfs/check-sunfish-graphics "$T" bootstrap')
+base = s.index('pacstrap -C /etc/pacman.conf -c -M "$T" "${base[@]}"')
+omarchy = s.index('pacstrap -C /etc/pacman.conf -c -M "$T" --needed "${want[@]}"')
+recheck = s.index('bash /src/rootfs/check-sunfish-graphics "$T" Omarchy')
+assert bootstrap < base < omarchy < recheck
+ours = s.index('pacstrap -C /etc/pacman.conf -c -M "$T" --needed "${ours_present[@]}"')
+assert recheck < ours < s.index('arch-chroot "$T"')
+assert 'arch-chroot "$T" pacman -Q' not in s
+PY
+echo 'ok - host pacman checks an incomplete sunfish target and rejects missing or conflicting drivers'
