@@ -837,7 +837,7 @@ IPC: `omarchy-shell shell call omamobile.keyboard showKeyboard|hideKeyboard|togg
 asked. squeekboard's globe key opened its own GTK popover, drawn at mouse
 size, sticking out above the keyboard's surface where taps didn't land, with
 a Keyboard Settings item for a GNOME panel the phone doesn't have. Every
-layout we carry now sends `XF86MediaLanguageMenu` from the globe
+layout we carry now sends `XF86MenuKB` from the globe
 (`squeekboard/generate`), and `hypr/phone.lua` binds it, for squeekboard
 only, to `languages`: a bottom sheet over the keyboard (`LanguageWindow.qml`
 on the overlay layer, `LanguageSheet.qml`) with a 56 px row per language in

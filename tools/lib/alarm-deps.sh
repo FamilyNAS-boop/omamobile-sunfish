@@ -31,6 +31,10 @@ alarm_install_deps() {
   info=$(cat)
   wanted=$(awk '$1 ~ /^(depends|makedepends|checkdepends)$/ {print $3}' <<<"$info" | sed 's/[<>=].*//' | sort -u)
   for dep in $wanted; do
+    # Sunfish's selected Mesa already provides opengl-driver. Asking pacman
+    # for both names in one transaction may choose conflicting mesa-aurora.
+    if [[ ${LOCAL_NAME:-} == sunfish && $dep == opengl-driver ]] &&
+       pacman -T opengl-driver >/dev/null 2>&1; then continue; fi
     pacman -Sddp --print-format %n "$dep" >/dev/null 2>&1 && install+=("$dep")
   done
   ((${#install[@]})) || return 0

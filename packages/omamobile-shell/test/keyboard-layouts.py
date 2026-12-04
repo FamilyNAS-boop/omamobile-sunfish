@@ -6,7 +6,7 @@ keysym, modifier or action and only known fields, keysyms that xkbcommon
 knows (when libxkbcommon is there), every key in a view defined or a single
 character, rows that line up, the action row in every view, its keys
 sending the keysyms hypr/phone.lua binds, and the globe key sending
-XF86MediaLanguageMenu (the shell's language sheet) instead of opening
+XF86MenuKB (the shell's language sheet) instead of opening
 squeekboard's popover (show_prefs). The terminal layout is ours by
 hand and gets the strict checks; every other layout is made by
 squeekboard/generate from squeekboard's own (its --check, also in test/all,
@@ -28,7 +28,7 @@ except ImportError:
 ACTION_ROW = "Mic Paste Emoji Hide"
 ACTION_KEYSYMS = {"Mic": "XF86Dictate", "Paste": "XF86Paste",
                   "Emoji": "XF86EmojiPicker", "Hide": "XF86Keyboard"}
-GLOBE_KEYSYM = "XF86MediaLanguageMenu"
+GLOBE_KEYSYM = "XF86MenuKB"
 BUTTON_FIELDS = {"label", "icon", "outline", "text", "keysym", "action", "modifier"}
 MODIFIERS = {"Control", "Shift", "Lock", "Alt", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5"}
 

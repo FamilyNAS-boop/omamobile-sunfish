@@ -508,6 +508,14 @@ for dir in "${build[@]}"; do
       fi
       if [[ $LOCAL_NAME == sunfish ]]; then python3 /sunfish-pacman-priority /etc/pacman.conf; fi
       pacman -Sy >/dev/null
+      if [[ $LOCAL_NAME == sunfish && $NAME != mesa ]] &&
+         pacman -Si mesa | grep -qE "^Repository[[:space:]]*:[[:space:]]*omamobile$"; then
+        pacman -S --noconfirm --needed --asdeps mesa >/dev/null || {
+          pacman -Su --noconfirm >/dev/null
+          pacman -S --noconfirm --needed --asdeps mesa >/dev/null
+        }
+        pacman -T mesa opengl-driver >/dev/null
+      fi
       chown -R builder: /work /srcdest
       cd /work/$NAME
       info=$(su builder -c "makepkg --printsrcinfo")

@@ -18,15 +18,18 @@ docker run --rm --platform linux/arm64 \
       python3 /sunfish-pacman-priority /etc/pacman.conf
       pacman -Syu --noconfirm >/tmp/upgrade.log 2>&1 || { tail -35 /tmp/upgrade.log; exit 1; }
       pacman -Sy --noconfirm >/dev/null
+      pacman -S --noconfirm --needed mesa vulkan-freedreno >/dev/null
+      pacman -Q mesa vulkan-freedreno >/dev/null
+      ! pacman -Q mesa-aurora >/dev/null 2>&1
       for package in mesa aquamarine hyprland vulkan-freedreno; do
         selected=$(pacman -Si "$package" | awk -F: "/^Repository[[:space:]]*:/ {gsub(/[[:space:]]/, \"\", \$2); print \$2; exit}")
         test "$selected" = omamobile || { echo "$package selected from [$selected], expected [omamobile]" >&2; exit 1; }
       done
-      pacman -Sp --noconfirm omarchy hyprland hyprtoolkit hyprland-guiutils \
+      pacman -Sp --noconfirm --print-format %n omarchy hyprland hyprtoolkit hyprland-guiutils \
         xdg-desktop-portal-hyprland hyprgraphics aquamarine mesa vulkan-freedreno \
         libglvnd libdrm quickshell >/tmp/hyprland-plan
       test -s /tmp/hyprland-plan
-      ! grep -q mesa-aurora /tmp/hyprland-plan
+      ! grep -qx mesa-aurora /tmp/hyprland-plan
       files=(/repo/aarch64/vulkan-freedreno-*.pkg.tar.zst)
       test "${#files[@]}" = 1
       bsdtar -tf "${files[0]}" | grep -q "usr/lib/libvulkan_freedreno.so"

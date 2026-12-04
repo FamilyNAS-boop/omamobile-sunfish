@@ -30,7 +30,7 @@ import "KeyboardModel.js" as KeyboardModel
 // The one thing it draws, only when asked: the language sheet (since 0.2.65).
 // squeekboard's globe key opened squeekboard's own GTK popover, mouse-sized,
 // sticking out above the keyboard's surface where taps didn't land. Every
-// layout we carry now sends XF86MediaLanguageMenu from the globe instead
+// layout we carry now sends XF86MenuKB from the globe instead
 // (squeekboard/generate), and hypr/phone.lua binds it to `languages` here: a
 // bottom sheet (LanguageWindow.qml, LanguageSheet.qml) with a row per
 // language. bin/omamobile-keyboard-languages lists and switches them through

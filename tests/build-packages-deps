@@ -22,7 +22,7 @@ cat > "$t/bin/pacman" <<'P'
 #!/bin/bash
 s=$STATE
 echo "$*" >> "$s/calls"
-repo=" rust patch python systemd gcc-libs "
+repo=" rust patch python systemd gcc-libs mesa opengl-driver "
 name() { case $1 in cargo) echo rust ;; *) echo "$1" ;; esac; }
 stale() { [[ -e $s/stale && ! -e $s/upgraded ]]; }
 needs_new() { [[ $1 == rust || $1 == systemd ]]; }
@@ -62,7 +62,10 @@ case $1 in
   -T)
     shift
     rc=0
-    for d; do grep -qxF "$(name "$d")" "$s/installed" 2>/dev/null || { echo "$d"; rc=127; }; done
+    for d; do
+      [[ $d == opengl-driver ]] && grep -qxF mesa "$s/installed" 2>/dev/null && continue
+      grep -qxF "$(name "$d")" "$s/installed" 2>/dev/null || { echo "$d"; rc=127; }
+    done
     exit $rc ;;
   *) echo "stand-in pacman: unexpected $*" >&2; exit 2 ;;
 esac
@@ -120,6 +123,15 @@ mkdir -p "$t/none"
   alarm_install_deps <<<$'pkgbase = x\n\tdepends = omamobile-not-built-yet' ) || fail "a package with nothing from a repository builds"
 grep -c -- '^-S ' "$t/none/calls" >/dev/null && fail "and installs nothing"
 pass "a package with no dependency in a repository installs nothing"
+
+original_srcinfo=$srcinfo
+srcinfo=$'pkgbase = sunfish-test\n\tdepends = mesa\n\tdepends = opengl-driver'
+mkdir -p "$t/sunfish-provider"
+printf 'mesa\n' > "$t/sunfish-provider/installed"
+LOCAL_NAME=sunfish run sunfish-provider || { cat "$t/sunfish-provider/out"; fail "sunfish accepts installed Mesa"; }
+! grep -qxF opengl-driver "$t/sunfish-provider/installed" || fail "sunfish does not install mesa-aurora as another OpenGL provider"
+srcinfo=$original_srcinfo
+pass "sunfish keeps the installed Mesa provider"
 
 # tools/build-packages runs it in the container, and builds omamobile-install-link by default again
 grep -c -- '-v "$ROOT/tools/lib/alarm-deps.sh:/alarm-deps.sh:ro"' tools/build-packages >/dev/null || fail "the container gets tools/lib/alarm-deps.sh"

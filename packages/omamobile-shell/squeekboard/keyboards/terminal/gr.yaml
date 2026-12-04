@@ -3,7 +3,7 @@
 # (https://gitlab.gnome.org/World/Phosh/squeekboard, tag v1.43.1,
 # GPL-3.0-or-later) as changed for Omamobile (the action row, the terminal
 # row of Esc, Tab, Ctrl, Alt, | ~ / and the arrows, the globe key sending
-# XF86MediaLanguageMenu), with the letter rows of squeekboard's gr.yaml. The
+# XF86MenuKB), with the letter rows of squeekboard's gr.yaml. The
 # Greek layout was originally created by Antonis Tsolomitis (University of the
 # Aegean, Department of Mathematics) and edited by Sotiris Papadopoulos.
 # Squeekboard has no Greek terminal layout, so Greek users got the English one
@@ -128,7 +128,7 @@ buttons:
         icon: "edit-clear-symbolic"
         action: "erase"
     preferences:
-        keysym: "XF86MediaLanguageMenu"
+        keysym: "XF86MenuKB"
         outline: "special"
         icon: "keyboard-mode-symbolic"
     show_numbers:

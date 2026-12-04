@@ -511,14 +511,14 @@ grep -c 'hl.device({ name = osk_device, resolve_binds_by_sym = true })' hypr/pho
 grep -c 'local osk_device = "hl-virtual-keyboard-squeekboard"' hypr/phone.lua >/dev/null || fail "squeekboard's virtual keyboard by its Hyprland name"
 pass "the keyboard: theme stylesheet, layouts with the action row, its binds"
 
-# The globe key: every layout sends XF86MediaLanguageMenu instead of opening
+# The globe key: every layout sends XF86MenuKB instead of opening
 # squeekboard's popover (test/keyboard-layouts.py checks each file), bound for
 # squeekboard alone (test/phone-rules.lua) to the language sheet, which lists
 # and switches through omamobile-keyboard-languages as squeekboard's popover
 # does (test/keyboard-languages.sh). test/keyboard-render draws it in the OWL
 # container.
 if grep -rln 'show_prefs' squeekboard/keyboards; then fail "no layout opens squeekboard's popover"; fi
-grep -c 'o.bind("XF86MediaLanguageMenu", "Keyboard: languages", "omarchy-shell shell call omamobile.keyboard languages '"''"'", { device = osk_only })' hypr/phone.lua >/dev/null \
+grep -c 'o.bind("XF86MenuKB", "Keyboard: languages", "omarchy-shell shell call omamobile.keyboard languages '"''"'", { device = osk_only })' hypr/phone.lua >/dev/null \
   || fail "the globe opens the language sheet, from squeekboard only"
 for m in languages closeLanguages; do
   grep -c "function $m() {" "$k" >/dev/null || fail "the keyboard plugin answers $m"

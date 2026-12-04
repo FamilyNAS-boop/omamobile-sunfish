@@ -12,9 +12,11 @@ on:
       - packages/hyprland/**
       - packages/aquamarine-sunfish/**
       - packages/omamobile-device-sunfish/**
+      - packages/omamobile-shell/**
       - rootfs/**
       - tools/build-rootfs
       - tools/build-packages
+      - tools/lib/alarm-deps.sh
       - tools/lib/alarm.sh
   workflow_dispatch:
 permissions:

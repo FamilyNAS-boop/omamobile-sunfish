@@ -9,7 +9,7 @@
 #     on lift-off, so Mic is push-to-talk (a tap keeps listening).
 #   - a terminal row of Esc, Tab, Ctrl, Alt, | ~ / and the arrows (upstream's
 #     Shift modifier stays on the Shift view's row, with Page Up/Down, Home, End).
-#   - the globe key sends XF86MediaLanguageMenu, which hypr/phone.lua binds to
+#   - the globe key sends XF86MenuKB, which hypr/phone.lua binds to
 #     the shell's language sheet (omamobile.keyboard), instead of opening
 #     squeekboard's own popover.
 # Widths: every row sums to 404.1, the letter rows' 10 x 40.41. The action row
@@ -91,7 +91,7 @@ buttons:
         icon: "edit-clear-symbolic"
         action: "erase"
     preferences:
-        keysym: "XF86MediaLanguageMenu"
+        keysym: "XF86MenuKB"
         outline: "special"
         icon: "keyboard-mode-symbolic"
     show_numbers:

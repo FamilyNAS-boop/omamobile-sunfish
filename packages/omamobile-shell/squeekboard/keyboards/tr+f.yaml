@@ -3,7 +3,7 @@
 # tag v1.43.1, GPL-3.0-or-later), with two changes for Omamobile: the
 # action row (Mic, Paste, Emoji, Hide; XF86 keysyms that hypr/phone.lua
 # binds for squeekboard only) on top of every view, and the globe key
-# sending XF86MediaLanguageMenu (the shell's language sheet) instead of
+# sending XF86MenuKB (the shell's language sheet) instead of
 # opening squeekboard's popover. Made by
 # squeekboard/generate (change the generator, not this file). The row
 # sums to the widest row's 356.568: 2 x 106.97 + 2 x 71.314.
@@ -70,7 +70,7 @@ buttons:
         icon: "edit-clear-symbolic"
         action: "erase"
     preferences:
-        keysym: "XF86MediaLanguageMenu"
+        keysym: "XF86MenuKB"
         outline: "special"
         icon: "keyboard-mode-symbolic"
     show_numbers:
