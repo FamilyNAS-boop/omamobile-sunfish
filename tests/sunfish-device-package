@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Match tools/build-packages: only this package directory enters /work.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+repo=$PWD
+t=$(mktemp -d)
+trap 'rm -rf -- "$t"' EXIT
+mkdir -p "$t/work" "$t/pkg"
+cp -a packages/omamobile-device-sunfish "$t/work/"
+test ! -e "$t/LICENSE"
+startdir="$t/work/omamobile-device-sunfish" pkgdir="$t/pkg" bash -euo pipefail -c '
+  source "$startdir/PKGBUILD"
+  package
+'
+cmp "$repo/LICENSE" "$t/pkg/usr/share/licenses/omamobile-device-sunfish/MIT"
+cmp packages/omamobile-device-sunfish/rootfs/usr/share/licenses/omamobile-device-sunfish/GPL-2.0 \
+  "$t/pkg/usr/share/licenses/omamobile-device-sunfish/GPL-2.0"
+test -s "$t/pkg/usr/lib/udev/rules.d/81-sunfish-input.rules"
+test -s "$t/pkg/usr/lib/systemd/system/sunfish-adsp@.service"
+echo 'ok - sunfish device package installs from an isolated package directory'
