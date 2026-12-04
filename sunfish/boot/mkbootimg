@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Use the complete AOSP source tree: Ubuntu's standalone mkbootimg omits gki.
+set -euo pipefail
+rev=d2bb0af5ba6d3198a3e99529c97eda1be0b5a093
+cache=${CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/omamobile-sunfish}
+src=$cache/mkbootimg-$rev
+mkdir -p "$cache"
+exec 9>"$cache/mkbootimg.lock"
+flock 9
+if [[ ! -d $src/.git ]]; then
+    git init -q "$src"
+    git -C "$src" remote add origin https://android.googlesource.com/platform/system/tools/mkbootimg
+fi
+if ! git -C "$src" cat-file -e "$rev^{commit}" 2>/dev/null; then
+    git -C "$src" fetch --depth=1 origin "$rev"
+fi
+git -C "$src" checkout --quiet --detach "$rev"
+[[ $(git -C "$src" rev-parse HEAD) == "$rev" ]]
+[[ -z $(git -C "$src" status --porcelain) ]] || { echo 'Modified mkbootimg source' >&2; exit 1; }
+exec python3 -B "$src/mkbootimg.py" "$@"

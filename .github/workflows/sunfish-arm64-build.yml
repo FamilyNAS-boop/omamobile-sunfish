@@ -37,7 +37,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison bsdextrautils build-essential cpio curl device-tree-compiler dosfstools \
             e2fsprogs fdisk flex gawk git gnupg kmod libarchive-tools libelf-dev \
-            libssl-dev libgnutls28-dev mtools mkbootimg openssl pkg-config python3 python3-setuptools \
+            libssl-dev libgnutls28-dev mtools openssl pkg-config python3 python3-setuptools \
             rsync swig util-linux xxd zstd
       - uses: actions/cache@v4
         with:
@@ -47,6 +47,47 @@ jobs:
             sunfish-arm64-cache-
       - name: Check prerequisites
         run: sunfish/build check
+      - name: Restore completed kernel artifacts
+        id: kernel-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: out/sunfish/kernel
+          key: sunfish-arm64-kernel-${{ hashFiles('sunfish/kernel/build.sh', 'sunfish/kernel/sunfish-charger.patch') }}
+      - name: Build and validate kernel if needed
+        run: |
+          mkdir -p out/ci-logs
+          set -o pipefail
+          if ! (cd out/sunfish/kernel && sha256sum -c SHA256SUMS); then
+            sunfish/build kernel 2>&1 | tee out/ci-logs/kernel.log
+          fi
+          (cd out/sunfish/kernel && sha256sum -c SHA256SUMS) | tee -a out/ci-logs/kernel.log
+      - name: Save completed kernel artifacts
+        if: steps.kernel-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/sunfish/kernel
+          key: sunfish-arm64-kernel-${{ hashFiles('sunfish/kernel/build.sh', 'sunfish/kernel/sunfish-charger.patch') }}
+      - name: Restore completed U-Boot image
+        id: uboot-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: out/sunfish/sunfish-uboot.img
+          key: sunfish-arm64-uboot-${{ hashFiles('sunfish/boot/build-uboot', 'sunfish/boot/pack-uboot', 'sunfish/boot/mkbootimg', 'sunfish/boot/check-mkbootimg') }}
+      - name: Build U-Boot image if needed
+        run: |
+          mkdir -p out/ci-logs
+          set -o pipefail
+          if test ! -s out/sunfish/sunfish-uboot.img; then
+            sunfish/build bootloader 2>&1 | tee out/ci-logs/uboot.log
+          fi
+          test -s out/sunfish/sunfish-uboot.img
+          sha256sum out/sunfish/sunfish-uboot.img | tee -a out/ci-logs/uboot.log
+      - name: Save completed U-Boot image
+        if: steps.uboot-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: out/sunfish/sunfish-uboot.img
+          key: sunfish-arm64-uboot-${{ hashFiles('sunfish/boot/build-uboot', 'sunfish/boot/pack-uboot', 'sunfish/boot/mkbootimg', 'sunfish/boot/check-mkbootimg') }}
       - name: Build packages, rootfs and experimental image
         run: |
           mkdir -p out/ci-logs
@@ -88,7 +129,7 @@ jobs:
             out/sunfish/kernel/SHA256SUMS
             out/sunfish/releases/*/SHA256SUMS
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 90
       - name: Publish experimental image artifacts
         if: success()
         uses: actions/upload-artifact@v4
@@ -96,4 +137,4 @@ jobs:
           name: sunfish-experimental-${{ github.run_id }}
           path: out/sunfish/releases/*/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90

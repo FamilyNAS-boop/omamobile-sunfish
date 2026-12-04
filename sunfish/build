@@ -35,7 +35,7 @@ if [[ $stage == all || $stage == check || $stage == rootfs ]]; then
     commands=(bash python3 git make gcc "${CROSS_COMPILE}gcc" "${CROSS_COMPILE}ld"
         bison flex bc gzip xz zstd rsync perl pkg-config depmod curl tar patch hexdump
         dtc fdtget xxd swig openssl bsdtar gpg flock docker debugfs blkid
-        mkfs.fat mmd mcopy mkbootimg)
+        mkfs.fat mmd mcopy)
     missing=0
     for name in "${commands[@]}"; do
         if ! command -v "$name" >/dev/null; then
@@ -44,6 +44,7 @@ if [[ $stage == all || $stage == check || $stage == rootfs ]]; then
         fi
     done
     (( missing == 0 )) || exit 1
+    "$port/boot/check-mkbootimg"
     docker info >/dev/null
     # Use the exact binfmt check that the rootfs builder performs.
     source "$repo/tools/lib/alarm.sh"

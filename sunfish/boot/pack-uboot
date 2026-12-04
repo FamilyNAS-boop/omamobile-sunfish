@@ -7,6 +7,7 @@ import struct
 import subprocess
 import tempfile
 
+mkbootimg = Path(__file__).with_name("mkbootimg")
 parser = argparse.ArgumentParser(description=__doc__)
 for name in ("uboot", "dtb", "output"):
     parser.add_argument(name, type=Path)
@@ -26,7 +27,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
     ramdisk = subprocess.check_output(["gzip", "-n9c"], input=trailer.ljust(512, b"\0"))
     (work / "ramdisk").write_bytes(ramdisk)
     image = work / "boot.img"
-    subprocess.run(["mkbootimg", "--kernel", work / "kernel", "--ramdisk", work / "ramdisk",
+    subprocess.run([mkbootimg, "--kernel", work / "kernel", "--ramdisk", work / "ramdisk",
                     "--base", "0", "--kernel_offset", "0x8000", "--ramdisk_offset", "0x1000000",
                     "--second_offset", "0xf00000", "--tags_offset", "0x100", "--pagesize", "4096",
                     "--header_version", "0", "--os_version", "13.0.0", "--os_patch_level",
