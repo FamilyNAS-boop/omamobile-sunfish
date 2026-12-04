@@ -18,6 +18,11 @@ jobs:
         with:
           path: out/sunfish/package-cache
           key: sunfish-arm64-package-archives-7443b308ebccece98000d03fa485c39b014197ff
+      - uses: actions/cache/restore@v4
+        with:
+          path: out/sunfish/cache
+          key: sunfish-arm64-cache-shell-diagnostic-${{ hashFiles('packages/mesa/PKGBUILD') }}
+          restore-keys: sunfish-arm64-cache-
       - name: Diagnose complete shell dependency transaction
         env:
           ALARM_CACHE: ${{ github.workspace }}/out/sunfish/cache/alarm
@@ -52,7 +57,7 @@ jobs:
                 pacman -Sddp --print-format %n "$dep" >/dev/null 2>&1 && install+=("$dep")
               done
               printf "%s\n" "${install[@]}" >/logs/requested-packages.txt
-              pacman -S --debug --noconfirm --needed --asdeps "${install[@]}" >/logs/transaction.log 2>&1
+              pacman -S --debug --noconfirm --needed --asdeps --overwrite "/usr/share/pacman/keyrings/*" "${install[@]}" >/logs/transaction.log 2>&1
               rc=$?
               if ((rc == 0)); then
                 pacman -Q mesa >>/logs/transaction.log 2>&1 || rc=$?
@@ -64,6 +69,14 @@ jobs:
             ' || true
           test -s out/ci-logs/transaction.log
           test "$(cat out/ci-logs/transaction.exit)" = 0
+      - name: Stage completed package archives
+        if: always()
+        run: sunfish/userspace/cache-packages
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('out/sunfish/package-cache/*.pkg.tar.*') != ''
+        with:
+          path: out/sunfish/package-cache
+          key: sunfish-shell-deps-archives-${{ github.sha }}
       - name: Publish full pacman diagnostics
         if: always()
         uses: actions/upload-artifact@v4
