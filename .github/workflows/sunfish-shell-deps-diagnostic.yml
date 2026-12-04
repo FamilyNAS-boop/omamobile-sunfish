@@ -40,7 +40,9 @@ jobs:
               python3 /sunfish-pacman-priority /etc/pacman.conf
               pacman -Sy >/logs/sync.log 2>&1
               pacman -S --noconfirm --needed --asdeps mesa >/logs/mesa.log 2>&1
-              cd /work/shell
+              cp -a /work/shell /tmp/shell
+              chown -R builder: /tmp/shell
+              cd /tmp/shell
               info=$(su builder -c "makepkg --printsrcinfo")
               wanted=$(awk '\''$1 ~ /^(depends|makedepends|checkdepends)$/ {print $3}'\'' <<<"$info" | sed "s/[<>=].*//" | sort -u)
               install=()
