@@ -10,7 +10,7 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   bc bison bsdextrautils build-essential cpio curl device-tree-compiler dosfstools \
   e2fsprogs fdisk flex gawk git gnupg kmod libarchive-tools libelf-dev \
-  libssl-dev mtools mkbootimg openssl pkg-config python3 python3-setuptools \
+  libssl-dev libgnutls28-dev mtools mkbootimg openssl pkg-config python3 python3-setuptools \
   rsync swig util-linux xxd zstd docker.io
 sudo usermod -aG docker "$USER"
 ```
