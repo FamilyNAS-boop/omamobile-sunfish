@@ -27,7 +27,7 @@
 # install is tried once more. At the end every listed dependency must be
 # met (pacman -T), so one that still isn't stops the build here, by name.
 alarm_install_deps() {
-  local info wanted dep install=() missing
+  local info wanted dep install=() missing attempt=0 logdir=${ALARM_DEPS_LOG_DIR:-/tmp}
   info=$(cat)
   wanted=$(awk '$1 ~ /^(depends|makedepends|checkdepends)$/ {print $3}' <<<"$info" | sed 's/[<>=].*//' | sort -u)
   for dep in $wanted; do
@@ -38,7 +38,15 @@ alarm_install_deps() {
     pacman -Sddp --print-format %n "$dep" >/dev/null 2>&1 && install+=("$dep")
   done
   ((${#install[@]})) || return 0
-  _alarm_deps() { pacman -S --noconfirm --needed --asdeps --overwrite "/usr/share/pacman/keyrings/*" "${install[@]}" >/dev/null; }
+  _alarm_deps() {
+    attempt=$((attempt + 1))
+    local log=$logdir/dependency-transaction-$attempt.log
+    if pacman -S --noconfirm --needed --asdeps --overwrite "/usr/share/pacman/keyrings/*" "${install[@]}" >"$log" 2>&1; then return 0; fi
+    cat "$log" >&2
+    pacman -S --debug --noconfirm --needed --asdeps --overwrite "/usr/share/pacman/keyrings/*" "${install[@]}" >"$log.debug" 2>&1 || true
+    grep -iE 'conflict|removing.*target|needed by|provider found' "$log.debug" | tail -60 >&2 || true
+    return 1
+  }
   if ! _alarm_deps; then
     echo "the build image is behind the repositories: upgrading it for this build, then installing again" >&2
     pacman -Su --noconfirm --overwrite "/usr/share/pacman/keyrings/*" >/dev/null || return 1

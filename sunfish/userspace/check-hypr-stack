@@ -25,6 +25,7 @@ docker run --rm --platform linux/arm64 \
         selected=$(pacman -Si "$package" | awk -F: "/^Repository[[:space:]]*:/ {gsub(/[[:space:]]/, \"\", \$2); print \$2; exit}")
         test "$selected" = omamobile || { echo "$package selected from [$selected], expected [omamobile]" >&2; exit 1; }
       done
+      pacman -Si mesa | grep -q "libgbm.so=1-64"
       pacman -Sp --noconfirm --print-format %n omarchy hyprland hyprtoolkit hyprland-guiutils \
         xdg-desktop-portal-hyprland hyprgraphics aquamarine mesa vulkan-freedreno \
         libglvnd libdrm quickshell >/tmp/hyprland-plan
@@ -33,5 +34,11 @@ docker run --rm --platform linux/arm64 \
       files=(/repo/aarch64/vulkan-freedreno-*.pkg.tar.zst)
       test "${#files[@]}" = 1
       bsdtar -tf "${files[0]}" | grep -q "usr/lib/libvulkan_freedreno.so"
+      mesa=(/repo/aarch64/mesa-*.pkg.tar.zst)
+      test "${#mesa[@]}" = 1
+      gbm=$(bsdtar -tf "${mesa[0]}" | grep -E "^usr/lib/libgbm[.]so[.][0-9]+[.][0-9]+[.][0-9]+$" | head -1)
+      test -n "$gbm"
+      bsdtar -xOf "${mesa[0]}" "$gbm" >/tmp/libgbm.so
+      readelf -d /tmp/libgbm.so | grep -q "SONAME.*libgbm.so.1"
       echo "Freedreno Mesa, Hyprland, Omarchy, toolkit, graphics and portal dependency plan resolved."
     '

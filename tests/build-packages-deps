@@ -22,6 +22,7 @@ cat > "$t/bin/pacman" <<'P'
 #!/bin/bash
 s=$STATE
 echo "$*" >> "$s/calls"
+[[ $1 == --debug ]] && shift
 repo=" rust patch python systemd gcc-libs mesa opengl-driver "
 name() { case $1 in cargo) echo rust ;; *) echo "$1" ;; esac; }
 stale() { [[ -e $s/stale && ! -e $s/upgraded ]]; }
@@ -89,7 +90,7 @@ run() {  # run CASE [stale] [su-fails] [drops-cargo]: alarm_install_deps on srci
   local c=$1; shift
   mkdir -p "$t/$c"
   for f; do touch "$t/$c/$f"; done
-  ( export PATH=$t/bin:$PATH STATE=$t/$c
+  ( export PATH=$t/bin:$PATH STATE=$t/$c ALARM_DEPS_LOG_DIR=$t/$c
     source tools/lib/alarm-deps.sh
     alarm_install_deps <<<"$srcinfo" ) > "$t/$c/out" 2>&1
 }
@@ -105,6 +106,9 @@ run stale stale || { cat "$t/stale/out"; fail "an image behind the openssl chang
 [[ $(installed stale) == "$want" ]] || fail "behind the openssl change, cargo and systemd still go in (got: $(installed stale))"
 grep -c -- '^-Su' "$t/stale/calls" >/dev/null || fail "the stale image is upgraded"
 grep -c 'the build image is behind the repositories' "$t/stale/out" >/dev/null || fail "the upgrade is announced"
+test -s "$t/stale/dependency-transaction-1.log" || fail "the first failed pacman transaction is retained"
+test -s "$t/stale/dependency-transaction-1.log.debug" || fail "verbose pacman diagnostics are retained"
+grep -q 'conflicting files' "$t/stale/dependency-transaction-1.log" || fail "the failure detail is retained"
 pass "an image behind the openssl change: the install fails, the image is upgraded, cargo and systemd go in"
 
 grep -c -- '^-Sp ' "$t/stale/calls" >/dev/null && fail "the dependency list never asks pacman for a full resolution (-Sp): on a stale image it drops cargo"

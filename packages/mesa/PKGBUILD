@@ -41,8 +41,8 @@ pkgname=(
 )
 pkgver=26.2.4
 _pkgver=${pkgver/[a-z]/-&}
-pkgrel=1.5
-_omamobile=omamobile5
+pkgrel=1.6
+_omamobile=omamobile6
 epoch=1
 pkgdesc="Open-source OpenGL drivers (Omamobile: Adreno 618 and Mali)"
 url="https://www.mesa3d.org/"
@@ -227,6 +227,7 @@ package_mesa() {
   provides=(
     "mesa-libgl=$epoch:$pkgver-$pkgrel"
     opengl-driver
+    libgbm.so
   )
   conflicts=(
     'libva-mesa-driver<1:24.2.7-1'

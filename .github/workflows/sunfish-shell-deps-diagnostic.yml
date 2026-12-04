@@ -28,6 +28,7 @@ jobs:
           cp out/sunfish/package-cache/*.pkg.tar.zst out/sunfish/repo/aarch64/
           tools/local-key-init sunfish
           tools/build-packages --local sunfish --resign
+          tools/build-packages --local sunfish packages/mesa
           source tools/lib/alarm.sh
           export ALARM_LOCAL_KEY="$PWD/keys/sunfish/public.asc"
           image=$(alarm_build_image "$PWD")
@@ -52,10 +53,17 @@ jobs:
               done
               printf "%s\n" "${install[@]}" >/logs/requested-packages.txt
               pacman -S --debug --noconfirm --needed --asdeps "${install[@]}" >/logs/transaction.log 2>&1
-              echo $? >/logs/transaction.exit
-              grep -iE "conflict|removing.*target|mesa-aurora" /logs/transaction.log | tail -100
+              rc=$?
+              if ((rc == 0)); then
+                pacman -Q mesa >>/logs/transaction.log 2>&1 || rc=$?
+                pacman -T "libgbm.so=1-64" >>/logs/transaction.log 2>&1 || rc=$?
+                if pacman -Q mesa-aurora >>/logs/transaction.log 2>&1; then rc=1; fi
+              fi
+              echo "$rc" >/logs/transaction.exit
+              grep -iE "conflict|removing.*target|mesa-aurora" /logs/transaction.log | tail -100 || true
             ' || true
           test -s out/ci-logs/transaction.log
+          test "$(cat out/ci-logs/transaction.exit)" = 0
       - name: Publish full pacman diagnostics
         if: always()
         uses: actions/upload-artifact@v4
