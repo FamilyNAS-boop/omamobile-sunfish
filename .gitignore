@@ -8,3 +8,6 @@ logs/
 # Python bytecode from running package code in place
 __pycache__/
 *.pyc
+
+# Local Swift build products
+macos/RavenSunfishInstaller/.build/
